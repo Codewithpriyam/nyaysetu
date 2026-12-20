@@ -3,13 +3,18 @@
 # ──────────────────────────────────────────────
 
 # ── SECRETS — NEVER commit these ─────────────
-**/.env
-**/.env.local
-**/.env.*.local
-**/.env.production
+**/.env*
+!**/.env.example
+!**/.env.*.example
 **/application-local.properties
 **/application-secrets.properties
 **/secrets.properties
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.crt
 
 # ── Node / Frontend ───────────────────────────
 node_modules/
@@ -28,6 +33,9 @@ backend/*.jar
 backend/*.war
 backend/.mvn/
 *.class
+**/surefire-reports/
+coverage/
+*.exec
 
 # ── IDE / Editor ──────────────────────────────
 .idea/
@@ -50,6 +58,17 @@ __pycache__/
 build/
 dist/
 *.egg-info/
+
+# ── Local Data Exports, Utility Scripts & Internal Reports ──
+/jharkhand_advocates.pdf
+/parse_advocates_pdf.py
+/build_all_states_advocates_datasets.py
+/create_qr_folder.py
+/SECURITY_AUDIT_REPORT.md
+/*.sql
+dumps/
+*.dump
+*.bak
 
 # ── Misc ──────────────────────────────────────
 .antigravityignore
