@@ -8,6 +8,7 @@
  */
 
 import { useRef, useState, useEffect } from 'react';
+import { useAuth } from '@clerk/clerk-react';
 import { useNavigate } from 'react-router-dom';
 import { MdBalance, MdOutlinePersonSearch } from 'react-icons/md';
 import { HiArrowRight } from 'react-icons/hi';
@@ -29,6 +30,7 @@ const PLACEHOLDER_PROBLEMS = [
 const LADY_JUSTICE_SRC = 'https://static.vecteezy.com/system/resources/previews/078/456/819/non_2x/lady-justice-bronze-statue-holding-scales-and-sword-with-blindfold-free-png.png';
 
 const HeroSection = () => {
+  const { isSignedIn, isLoaded } = useAuth();
   const [problemText, setProblemText]       = useState('');
   const [placeholderIdx, setPlaceholderIdx] = useState(0);
   const [isTyping, setIsTyping]             = useState(false);
@@ -46,7 +48,11 @@ const HeroSection = () => {
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    const query = problemText.trim() || (placeholderIdx === 0 ? '' : PLACEHOLDER_PROBLEMS[placeholderIdx]);
+    if (!isSignedIn) {
+      navigate(ROUTES.SIGN_IN);
+      return;
+    }
+    const query = problemText.trim();
     navigate(ROUTES.RESOURCES, { state: { initialPrompt: query } });
   };
 
@@ -103,6 +109,9 @@ const HeroSection = () => {
                 <textarea
                   ref={inputRef}
                   id="hero-problem-input"
+                  readOnly={!isSignedIn}
+                  maxLength={4000}
+                  onClick={() => { if (isLoaded && !isSignedIn) navigate(ROUTES.SIGN_IN); }}
                   value={problemText}
                   onChange={(e) => setProblemText(e.target.value)}
                   onFocus={() => setIsTyping(true)}
@@ -114,7 +123,7 @@ const HeroSection = () => {
                     }
                   }}
                   rows={2}
-                  placeholder={placeholderIdx === 0 ? 'Describe your legal issue...' : `Describe your legal issue... e.g. "${PLACEHOLDER_PROBLEMS[placeholderIdx]}"`}
+                  placeholder={!isSignedIn ? 'Sign in to ask the AI Legal Copilot' : placeholderIdx === 0 ? 'Describe your legal issue...' : `Describe your legal issue... e.g. "${PLACEHOLDER_PROBLEMS[placeholderIdx]}"`}
                   className="w-full resize-none bg-transparent px-4 sm:px-5 pt-3.5 pb-2 font-inter text-sm text-light-gray placeholder:text-light-gray/40 focus:outline-none"
                   aria-label="Describe your legal issue"
                 />
@@ -130,9 +139,9 @@ const HeroSection = () => {
                     type="submit"
                     id="hero-submit-btn"
                     className="group inline-flex items-center justify-center gap-1.5 rounded-xl bg-orange px-4 py-2 font-inter text-xs font-bold text-black uppercase tracking-wider transition-all duration-300 hover:bg-orange/90 hover:shadow-md hover:shadow-orange/20 shrink-0 cursor-pointer"
-                    aria-label="Ask AI Assistant"
+                    disabled={!isLoaded}
                   >
-                    <span>Ask AI Assistant →</span>
+                    <span>{isSignedIn ? 'Ask AI Assistant' : 'Sign in to ask AI'}</span>
                     <HiArrowRight className="h-3.5 w-3.5 transition-transform duration-300 group-hover:translate-x-0.5" />
                   </button>
                 </div>
@@ -154,8 +163,8 @@ const HeroSection = () => {
               {/* Official eCourts Case Tracking Card */}
               <a
                 id="hero-track-case"
-                href="https://services.ecourts.gov.in/ecourtindia_v6/"
-                target="_blank"
+                href={isSignedIn ? 'https://services.ecourts.gov.in/ecourtindia_v6/' : ROUTES.SIGN_IN}
+                target={isSignedIn ? '_blank' : '_self'}
                 rel="noopener noreferrer"
                 className="group flex items-center gap-2.5 rounded-2xl border border-deep-blue/80 bg-black/60 px-4 py-2 transition-all duration-300 hover:border-orange/50 hover:bg-deep-blue/20"
                 aria-label="Track Court Case — eCourts Portal"

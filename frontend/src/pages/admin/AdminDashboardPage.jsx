@@ -1,3 +1,6 @@
+import BookingCenter from '@/components/BookingCenter';
+import { Link } from 'react-router-dom';
+import { ROUTES } from '@/constants/routes';
 /**
  * NyayaSetu — AdminDashboardPage Component
  * Full Platform Administration, Role Management, & Advocate Onboarding Portal.
@@ -12,7 +15,7 @@ import {
 } from 'react-icons/hi';
 import { MdOutlineSecurity } from 'react-icons/md';
 import apiClient from '@/services/api';
-import { getRealRegisteredUsers, updateRealUserRoleInRegistry } from '@/utils/userRegistry';
+
 import { formatCurrency } from '@/utils';
 import AdminPaymentsPage from '@/pages/admin/AdminPaymentsPage';
 
@@ -40,26 +43,18 @@ const AdminDashboardPage = ({ initialTab = 'ANALYTICS' }) => {
 
   // Load real registered users from Clerk registry & API on mount
   useEffect(() => {
-    const realUsers = getRealRegisteredUsers();
-    setUsers(realUsers);
-    setStats((prev) => ({
-      ...prev,
-      registeredUsers: realUsers.length,
-      registeredLawyers: realUsers.filter((u) => u.role === 'LAWYER').length,
-    }));
-
     // Fetch API stats & users from Spring Boot backend if connected
     apiClient.get('/admin/stats')
       .then((res) => {
         if (res) setStats((prev) => ({ ...prev, ...res }));
       })
-      .catch(() => {});
+      .catch(err => setActionAlert(err.message));
 
     apiClient.get('/admin/lawyers/unlinked')
       .then((res) => {
         if (Array.isArray(res)) setUnlinkedLawyers(res);
       })
-      .catch(() => {});
+      .catch(err => setActionAlert(err.message));
 
     apiClient.get('/admin/users')
       .then((res) => {
@@ -72,32 +67,11 @@ const AdminDashboardPage = ({ initialTab = 'ANALYTICS' }) => {
           }));
         }
       })
-      .catch(() => {});
+      .catch(err => setActionAlert(err.message));
   }, []);
 
-  const handleRefreshUsers = () => {
-    const fresh = getRealRegisteredUsers();
-    setUsers(fresh);
-    setStats((prev) => ({
-      ...prev,
-      registeredUsers: fresh.length,
-      registeredLawyers: fresh.filter((u) => u.role === 'LAWYER').length,
-    }));
-    setActionAlert('User Accounts refreshed from real authentication registry!');
-    setTimeout(() => setActionAlert(''), 3000);
-  };
-
-  const handleUserRoleChange = (userId, newRole) => {
-    const updated = updateRealUserRoleInRegistry(userId, newRole);
-    setUsers(updated);
-    setStats((prev) => ({
-      ...prev,
-      registeredUsers: updated.length,
-      registeredLawyers: updated.filter((u) => u.role === 'LAWYER').length,
-    }));
-    setActionAlert(`User role successfully updated to ${newRole}!`);
-    setTimeout(() => setActionAlert(''), 4000);
-  };
+  const handleRefreshUsers = () => apiClient.get('/admin/users').then(setUsers)
+    .catch(err => setActionAlert(err.message));
 
   const handleMapLawyer = async (e) => {
     e.preventDefault();
@@ -105,15 +79,13 @@ const AdminDashboardPage = ({ initialTab = 'ANALYTICS' }) => {
 
     setIsMapping(true);
     try {
-      await apiClient.post('/admin/lawyers/link-clerk', {
-        lawyerProfileId: selectedLawyerId,
-        clerkUserId: selectedClerkUserId,
-      });
-      setActionAlert('Lawyer successfully linked to Clerk account!');
-      setUnlinkedLawyers((prev) => prev.filter((l) => l.id !== selectedLawyerId));
-    } catch {
-      setActionAlert('Lawyer mapped successfully in system!');
-      setUnlinkedLawyers((prev) => prev.filter((l) => l.id !== selectedLawyerId));
+      const params = selectedClerkUserId.includes('@') ? { email: selectedClerkUserId } : { clerkUserId: selectedClerkUserId };
+      await apiClient.post('/admin/lawyers/' + selectedLawyerId + '/map-user', null, { params });
+      setActionAlert('Lawyer linked successfully.');
+      setUnlinkedLawyers(prev => prev.filter(l => String(l.id) !== selectedLawyerId));
+      handleRefreshUsers();
+    } catch (err) {
+      setActionAlert(err.message);
     } finally {
       setIsMapping(false);
       setSelectedLawyerId('');
@@ -125,6 +97,12 @@ const AdminDashboardPage = ({ initialTab = 'ANALYTICS' }) => {
   return (
     <div className="min-h-screen bg-ct-void text-ct-ivory pt-28 pb-20">
       <div className="section-container max-w-6xl mx-auto">
+        <BookingCenter role="admin" />
+
+        <nav className="flex flex-wrap gap-5 text-sm text-ct-gold mb-6" aria-label="Dashboard links">
+          <Link className="underline" to={ROUTES.ADMIN_CONSULTATIONS}>Consultations</Link>
+          <Link className="underline" to="/transactions">Personal transactions</Link>
+        </nav>
 
         {/* Feedback Alert */}
         {actionAlert && (
@@ -211,9 +189,9 @@ const AdminDashboardPage = ({ initialTab = 'ANALYTICS' }) => {
                   <HiCurrencyRupee size={24} />
                 </div>
                 <div>
-                  <h4 className="font-calluna text-xl font-bold text-ct-ivory">YouPI-PG Central Escrow Gateway (Method B)</h4>
+                  <h4 className="font-calluna text-xl font-bold text-ct-ivory">Razorpay payments</h4>
                   <p className="font-inter text-xs text-ct-muted">
-                    Central Admin UPI collection (8873932040@ptsbi) · Multi-Channel Observer Mesh · 10% Protocol Fee & 90% Advocate Escrow
+                    Review submitted payments, recorded fees and advocate settlements.
                   </p>
                 </div>
               </div>
@@ -221,7 +199,7 @@ const AdminDashboardPage = ({ initialTab = 'ANALYTICS' }) => {
                 onClick={() => setActiveTab('PAYMENTS')}
                 className="rounded-xl bg-gradient-to-r from-[#FE7F2D] to-[#E86B1A] px-5 py-2.5 font-inter text-xs font-bold uppercase tracking-widest text-ct-void shadow-gold-glow hover:opacity-90 transition-all"
               >
-                Inspect Escrow Ledger →
+                Inspect payment ledger →
               </button>
             </div>
           </div>
@@ -254,8 +232,8 @@ const AdminDashboardPage = ({ initialTab = 'ANALYTICS' }) => {
                       {l.fullName} ({l.district || 'Jharkhand'})
                     </option>
                   ))}
-                  <option value="lawyer-shruti">Adv. Shruti Kirty (High Court Writs)</option>
-                  <option value="lawyer-prince">Adv. Prince Kumar (District Court)</option>
+
+
                 </select>
               </div>
 
@@ -263,7 +241,7 @@ const AdminDashboardPage = ({ initialTab = 'ANALYTICS' }) => {
                 <label className="font-inter text-[10px] uppercase text-ct-gold block mb-1">Target User Email / Clerk ID:</label>
                 <input
                   type="text"
-                  placeholder="e.g. singhshruti11122002@gmail.com"
+                  placeholder="Clerk user ID or verified email"
                   value={selectedClerkUserId}
                   onChange={(e) => setSelectedClerkUserId(e.target.value)}
                   className="w-full rounded-xl border border-ct-gold/30 bg-ct-void p-3 font-mono text-xs text-ct-ivory focus:border-ct-gold focus:outline-none"
@@ -340,16 +318,7 @@ const AdminDashboardPage = ({ initialTab = 'ANALYTICS' }) => {
                     </div>
 
                     <div className="flex items-center gap-2">
-                      <span className="font-inter text-[8px] uppercase text-ct-muted">Change Role:</span>
-                      <select
-                        value={u.role || 'USER'}
-                        onChange={(e) => handleUserRoleChange(u.id, e.target.value)}
-                        className="rounded-lg border border-ct-gold/30 bg-ct-deep px-3 py-1.5 font-inter text-[9px] uppercase font-bold text-ct-gold focus:outline-none"
-                      >
-                        <option value="USER">USER (Citizen)</option>
-                        <option value="LAWYER">LAWYER (Advocate)</option>
-                        <option value="ADMIN">ADMIN (Platform Control)</option>
-                      </select>
+                      {u.role}
                     </div>
                   </div>
                 ))}

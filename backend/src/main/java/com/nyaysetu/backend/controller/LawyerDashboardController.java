@@ -22,6 +22,9 @@ import java.util.stream.Collectors;
 public class LawyerDashboardController {
 
     @Autowired
+    private com.nyaysetu.backend.booking.BookingService bookingService;
+
+    @Autowired
     private ConsultationRepository consultationRepository;
 
     @Autowired
@@ -61,6 +64,7 @@ public class LawyerDashboardController {
         return ResponseEntity.ok(dtos);
     }
 
+    @org.springframework.transaction.annotation.Transactional
     @PatchMapping("/consultations/{id}/accept")
     public ResponseEntity<?> acceptRequest(
             @AuthenticationPrincipal User user,
@@ -78,7 +82,9 @@ public class LawyerDashboardController {
         }
 
         Consultation consultation = consultationOpt.get();
+        if (consultation.getBookingId() != null) return ResponseEntity.status(409).build();
         String oldStatus = consultation.getStatus();
+        if (!"REQUESTED".equals(oldStatus)) return ResponseEntity.status(409).build();
         consultation.setStatus("ACCEPTED");
         Consultation updated = consultationRepository.save(consultation);
 
@@ -96,6 +102,7 @@ public class LawyerDashboardController {
         return ResponseEntity.ok(ConsultationResponseDto.fromEntity(updated, true));
     }
 
+    @org.springframework.transaction.annotation.Transactional
     @PatchMapping("/consultations/{id}/reject")
     public ResponseEntity<?> rejectRequest(
             @AuthenticationPrincipal User user,
@@ -113,7 +120,9 @@ public class LawyerDashboardController {
         }
 
         Consultation consultation = consultationOpt.get();
+        if (consultation.getBookingId() != null) return ResponseEntity.status(409).build();
         String oldStatus = consultation.getStatus();
+        if (!"REQUESTED".equals(oldStatus)) return ResponseEntity.status(409).build();
         consultation.setStatus("REJECTED");
         Consultation updated = consultationRepository.save(consultation);
 
@@ -126,6 +135,7 @@ public class LawyerDashboardController {
         return ResponseEntity.ok(ConsultationResponseDto.fromEntity(updated, true));
     }
 
+    @org.springframework.transaction.annotation.Transactional
     @PatchMapping("/consultations/{id}/schedule")
     public ResponseEntity<?> scheduleConsultation(
             @AuthenticationPrincipal User user,
@@ -144,25 +154,19 @@ public class LawyerDashboardController {
         }
 
         Consultation consultation = consultationOpt.get();
+        if (consultation.getBookingId() != null) return ResponseEntity.status(409).build();
         String oldStatus = consultation.getStatus();
 
-        if (body.containsKey("scheduledAt")) {
-            try {
-                consultation.setScheduledAt(LocalDateTime.parse(body.get("scheduledAt")));
-            } catch (Exception ignored) {}
+        if (!"PAYMENT_VERIFIED".equals(oldStatus) && !"SCHEDULED".equals(oldStatus)) {
+            return ResponseEntity.status(409).body("Verified payment required");
         }
-        if (body.containsKey("durationMinutes")) {
-            try {
-                int duration = Integer.parseInt(body.get("durationMinutes"));
-                consultation.setDurationMinutes(duration);
-                // Re-calculate total amount based on ratePerMinute snapshot
-                if (consultation.getRatePerMinute() != null) {
-                    consultation.setTotalAmount(consultation.getRatePerMinute() * duration);
-                    consultation.setPrice(consultation.getTotalAmount());
-                }
-            } catch (Exception ignored) {}
+        try {
+            consultation.setScheduledAt(LocalDateTime.parse(body.getOrDefault("scheduledAt", "")));
+        } catch (java.time.format.DateTimeParseException ex) {
+            return ResponseEntity.badRequest().body("Invalid date");
         }
-
+        bookingService.checkSlot(lawyerProfile.getId(),consultation.getUser().getId(),id,
+                consultation.getScheduledAt(),consultation.getDurationMinutes());
         consultation.setStatus("SCHEDULED");
         Consultation updated = consultationRepository.save(consultation);
 
@@ -175,6 +179,7 @@ public class LawyerDashboardController {
         return ResponseEntity.ok(ConsultationResponseDto.fromEntity(updated, true));
     }
 
+    @org.springframework.transaction.annotation.Transactional
     @PatchMapping("/consultations/{id}/meet-link")
     public ResponseEntity<?> setMeetLink(
             @AuthenticationPrincipal User user,
@@ -193,7 +198,11 @@ public class LawyerDashboardController {
         }
 
         Consultation consultation = consultationOpt.get();
+        if (consultation.getBookingId() != null) return ResponseEntity.status(409).build();
         String oldStatus = consultation.getStatus();
+        if (!"SCHEDULED".equals(oldStatus) || !body.getOrDefault("meetLink", "").startsWith("https://")) {
+            return ResponseEntity.badRequest().body("Schedule first and provide an HTTPS meeting link");
+        }
         String meetLink = body.get("meetLink");
         String provider = body.getOrDefault("provider", "GOOGLE_MEET");
 

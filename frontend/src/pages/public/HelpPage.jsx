@@ -16,10 +16,10 @@ const HelpPage = () => {
             <h3 className="font-calluna text-xl font-bold text-ct-gold">How to Book a Video Consultation</h3>
             <p>
               1. Browse Advocates by category or court district.<br />
-              2. Select session duration (e.g. 20 mins) to view the auto-calculated fee.<br />
-              3. Scan the advocate's direct UPI QR code and pay via GPay, PhonePe, or Paytm.<br />
-              4. Submit your 12-digit UTR transaction reference number.<br />
-              5. Once verified by the advocate, the Google Meet join link activates in your Dashboard.
+              2. Open a participating advocate's profile and select Book Consultation.<br />
+              3. Enter your details, describe the issue and attach any supporting documents.<br />
+              4. Review the fee and complete Razorpay test checkout.<br />
+              5. Check My Consultation Bookings for confirmation and meeting details.
             </p>
 
             <h3 className="font-calluna text-xl font-bold text-ct-gold pt-2">How to Track a Legal Case</h3>

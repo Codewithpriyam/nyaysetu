@@ -5,6 +5,8 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 public class ConsultationResponseDto {
+    private String bookingId;
+    public String getBookingId() { return bookingId; }
     private Long id;
     private Long userId;
     private String userName;
@@ -29,6 +31,7 @@ public class ConsultationResponseDto {
 
     public static ConsultationResponseDto fromEntity(Consultation c, boolean includeMeetLink) {
         ConsultationResponseDto dto = new ConsultationResponseDto();
+        dto.bookingId = c.getBookingId();
         dto.setId(c.getId());
         dto.setUserId(c.getUser() != null ? c.getUser().getId() : null);
         dto.setUserName(c.getUser() != null ? c.getUser().getFullName() : null);

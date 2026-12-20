@@ -52,43 +52,8 @@ export async function getOfficialHighCourtAdvocates(state, district) {
     const stateAdvocates = data.advocates || data;
     if (!Array.isArray(stateAdvocates)) return null;
 
-    let filteredPool = stateAdvocates;
-
-    if (cleanDistrict) {
-      const districtMatches = stateAdvocates.filter(
-        (adv) =>
-          adv.district?.toLowerCase().includes(cleanDistrict) ||
-          adv.address?.toLowerCase().includes(cleanDistrict) ||
-          adv.court?.toLowerCase().includes(cleanDistrict)
-      );
-      if (districtMatches.length > 0) {
-        filteredPool = districtMatches;
-      }
-    }
-
-    // Deduplicate by specialization to ensure 1 lawyer for every case category
-    const categoryMap = new Map();
-    const result = [];
-
-    for (const adv of filteredPool) {
-      if (!categoryMap.has(adv.specialization)) {
-        categoryMap.set(adv.specialization, true);
-        result.push(adv);
-      }
-      if (result.length >= 6) break;
-    }
-
-    // Fill up to 6 if needed
-    if (result.length < 6) {
-      for (const adv of filteredPool) {
-        if (!result.some((r) => r.id === adv.id)) {
-          result.push(adv);
-        }
-        if (result.length >= 6) break;
-      }
-    }
-
-    return result;
+    if (!cleanDistrict) return stateAdvocates;
+    return stateAdvocates.filter(adv => adv.district?.trim().toLowerCase() === cleanDistrict);
   } catch (err) {
     console.error('Failed to load state advocates dataset:', err);
     return null;

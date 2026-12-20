@@ -20,13 +20,13 @@ const TermsPage = () => {
             <p>
               NyayaSetu AI Copilot provides informational guidance based on Indian statutory law. NyayaSetu is an technology platform and does NOT provide legal representation. AI guidance is not a substitute for formal advice from a qualified advocate enrolled with the Bar Council of India.
             </p>
-            <h3 className="font-calluna text-xl font-bold text-ct-gold pt-2">2. Direct Lawyer UPI Payments</h3>
+            <h3 className="font-calluna text-xl font-bold text-ct-gold pt-2">2. Consultation checkout</h3>
             <p>
-              NyayaSetu facilitates direct consultation bookings where citizens pay consultation fees directly to the selected advocate's verified UPI account with zero platform markup. Verification of UTR reference numbers is conducted manually by the advocate.
+              Consultation checkout uses Razorpay test mode. No real money is transferred. Payment verification submits a request to the selected advocate, who can accept or decline it.
             </p>
             <h3 className="font-calluna text-xl font-bold text-ct-gold pt-2">3. User Conduct</h3>
             <p>
-              Users agree not to upload fraudulent UTR reference numbers, malicious files, or offensive content to the platform. Violation of these terms may result in account termination.
+              Users agree not to upload malicious files, or offensive content to the platform. Violation of these terms may result in account termination.
             </p>
           </div>
         </div>

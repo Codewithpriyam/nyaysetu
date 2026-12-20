@@ -94,7 +94,7 @@ public class AiController {
             ));
         } catch (Exception e) {
             log.error("[AI CONTROLLER] Error processing /api/v1/ai/chat: {}", e.getMessage());
-            return ResponseEntity.status(500).body(Map.of("error", e.getMessage()));
+            return ResponseEntity.status(500).body(Map.of("error", "AI service unavailable"));
         }
     }
 
@@ -234,7 +234,7 @@ public class AiController {
 
             return ResponseEntity.ok(Map.of("caseNumber", c.getCaseNumber(), "response", response));
         } catch (Exception e) {
-            return ResponseEntity.status(500).body(Map.of("error", e.getMessage()));
+            return ResponseEntity.status(500).body(Map.of("error", "AI service unavailable"));
         }
     }
 

@@ -1,3 +1,4 @@
+import BookingCenter from '@/components/BookingCenter';
 /**
  * NyayaSetu — User ConsultationsPage Component
  * Citizen legal consultations overview and meeting scheduler.
@@ -19,7 +20,10 @@ import {
 } from 'react-icons/hi';
 import { formatCurrency, formatDuration } from '@/utils';
 
+import Checkout from '@/components/payment/RazorpayCheckoutModal';
+
 const ConsultationsPage = () => {
+  const [checkout, setCheckout] = useState(null);
   const [consultations, setConsultations] = useState([]);
   const [isLoading, setIsLoading]         = useState(true);
   const [error, setError]                 = useState('');
@@ -30,7 +34,7 @@ const ConsultationsPage = () => {
     try {
       const res = await apiClient.get('/me/consultations');
       if (Array.isArray(res)) {
-        setConsultations(res);
+        setConsultations(res.filter(row => !row.bookingId));
       }
     } catch {
       setError('Unable to load consultations. Please check your connection.');
@@ -43,20 +47,23 @@ const ConsultationsPage = () => {
     fetchConsultations();
   }, []);
 
-  const scheduledCount = consultations.filter((c) => c.status === 'SCHEDULED' || c.status === 'CONFIRMED').length;
+  const scheduledCount = consultations.filter((c) => ['SCHEDULED', 'PAYMENT_VERIFIED', 'READY'].includes(c.status)).length;
   const completedCount = consultations.filter((c) => c.status === 'COMPLETED').length;
 
   return (
     <div className="min-h-screen bg-ct-void text-ct-ivory pt-28 pb-20 px-4 sm:px-6 lg:px-8">
       <div className="max-w-6xl mx-auto space-y-8">
+        <BookingCenter role="user" />
 
+
+        {consultations.length > 0 && <>
         {/* ─── Page Header ────────────────────────────────────────────── */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#EAECF0]/10 pb-6">
           <div>
             <div className="flex items-center gap-2 mb-1">
               <span className="h-2 w-2 rounded-full bg-ct-gold animate-pulse" />
               <span className="font-inter text-xs uppercase tracking-widest text-ct-gold font-bold">
-                My Legal Consultations
+                Earlier consultation records
               </span>
             </div>
             <h1 className="font-calluna text-3xl sm:text-4xl font-bold text-ct-ivory">
@@ -146,8 +153,8 @@ const ConsultationsPage = () => {
         ) : (
           <div className="space-y-4">
             {consultations.map((c) => {
-              const isScheduled = c.status === 'SCHEDULED' || c.status === 'CONFIRMED';
-              const isPending = c.status === 'PENDING_PAYMENT';
+              const isScheduled = ['SCHEDULED', 'PAYMENT_VERIFIED', 'READY'].includes(c.status);
+              const isPending = c.status === 'PAYMENT_PENDING';
               const isCompleted = c.status === 'COMPLETED';
 
               return (
@@ -197,15 +204,18 @@ const ConsultationsPage = () => {
                       <div className="text-left md:text-right">
                         <div className="flex items-center gap-1.5 text-xs text-ct-muted">
                           <HiCalendar size={14} className="text-ct-gold" />
-                          <span>{c.requestedDate || (c.createdAt ? new Date(c.createdAt).toLocaleDateString() : 'Scheduled Date')}</span>
+                          <span>{c.scheduledAt ? new Date(c.scheduledAt).toLocaleString('en-IN') : c.requestedDate || (c.createdAt ? new Date(c.createdAt).toLocaleDateString() : 'Scheduled Date')}</span>
                         </div>
                         <div className="flex items-center gap-1.5 text-xs text-ct-muted mt-0.5">
                           <HiClock size={14} className="text-ct-gold" />
-                          <span>{c.durationMinutes ? formatDuration(c.durationMinutes) : '30 mins'} · {formatCurrency(c.totalAmount || c.price || 499)}</span>
+                          <span>{formatDuration(c.durationMinutes)} · {formatCurrency(c.totalAmount ?? c.price)}</span>
                         </div>
                       </div>
 
-                      {c.meetLink && isScheduled && (
+                      {['REQUESTED', 'ACCEPTED', 'PAYMENT_PENDING'].includes(c.status) && (
+                        <button className="text-ct-gold underline" onClick={() => setCheckout(c)}>Open Razorpay</button>
+                      )}
+                      {c.meetLink?.startsWith('https://') && isScheduled && (
                         <a
                           href={c.meetLink}
                           target="_blank"
@@ -225,6 +235,10 @@ const ConsultationsPage = () => {
           </div>
         )}
 
+        </>}
+        <Checkout isOpen={!!checkout} consultationId={checkout?.id} amount={checkout?.totalAmount}
+          onClose={() => setCheckout(null)}
+          onSuccess={() => { setCheckout(null); fetchConsultations(); }} />
       </div>
     </div>
   );

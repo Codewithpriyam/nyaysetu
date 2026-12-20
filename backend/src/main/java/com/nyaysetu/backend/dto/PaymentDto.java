@@ -4,6 +4,8 @@ import com.nyaysetu.backend.model.Payment;
 import java.time.LocalDateTime;
 
 public class PaymentDto {
+    private String bookingId;
+    public String getBookingId() { return bookingId; }
     private Long id;
     private Long consultationId;
     private Long userId;
@@ -39,6 +41,7 @@ public class PaymentDto {
         PaymentDto dto = new PaymentDto();
         dto.setId(p.getId());
         if (p.getConsultation() != null) {
+            dto.bookingId = p.getConsultation().getBookingId();
             dto.setConsultationId(p.getConsultation().getId());
             dto.setConsultationProblem(p.getConsultation().getProblem());
             dto.setConsultationCategory(p.getConsultation().getCategory());

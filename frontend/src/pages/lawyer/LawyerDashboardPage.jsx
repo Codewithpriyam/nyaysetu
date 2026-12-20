@@ -1,3 +1,4 @@
+import BookingCenter from '@/components/BookingCenter';
 /**
  * NyayaSetu — LawyerDashboardPage Component
  * Full Advocate Portal Dashboard strictly driven by Spring Boot APIs.
@@ -49,9 +50,9 @@ const LawyerDashboardPage = () => {
       await apiClient.patch(`/lawyer/cases/${caseId}/status`, { status: newStatus });
       setAssignedCases((prev) => prev.map(c => c.id === caseId ? { ...c, status: newStatus } : c));
       setActionAlert(`Case status updated to ${newStatus}. Client notified!`);
-    } catch {
-      setAssignedCases((prev) => prev.map(c => c.id === caseId ? { ...c, status: newStatus } : c));
-      setActionAlert(`Case status updated to ${newStatus}.`);
+    } catch (err) {
+      setActionAlert(err.message);
+      return;
     }
     setTimeout(() => setActionAlert(''), 5000);
   };
@@ -66,8 +67,9 @@ const LawyerDashboardPage = () => {
         remarks: hearingRemarks || 'Court hearing scheduled.',
       });
       setActionAlert(`New Court Hearing scheduled for Case #${activeCaseModal.caseNumber}!`);
-    } catch {
-      setActionAlert(`Court Hearing added for Case #${activeCaseModal.caseNumber}!`);
+    } catch (err) {
+      setActionAlert(err.message);
+      return;
     }
 
     setActiveCaseModal(null);
@@ -79,6 +81,14 @@ const LawyerDashboardPage = () => {
   return (
     <div className="min-h-screen bg-ct-void text-ct-ivory pt-28 pb-20">
       <div className="section-container max-w-6xl mx-auto">
+        <BookingCenter role="lawyer" initial="PENDING" />
+
+        <nav className="flex flex-wrap gap-5 text-sm text-ct-gold mb-6" aria-label="Dashboard links">
+          <Link className="underline" to={ROUTES.LAWYER_CONSULTATIONS}>Consultations</Link>
+          <Link className="underline" to={ROUTES.LAWYER_AVAILABILITY}>Availability</Link>
+          <Link className="underline" to={ROUTES.LAWYER_EARNINGS}>Earnings</Link>
+          <Link className="underline" to="/transactions">Personal transactions</Link>
+        </nav>
 
         {/* Action Feedback Alert */}
         {actionAlert && (
@@ -127,7 +137,7 @@ const LawyerDashboardPage = () => {
                 to={ROUTES.LAWYER_REQUESTS}
                 className="rounded-xl bg-ct-gold px-5 py-2.5 font-inter text-xs uppercase tracking-widest text-ct-void font-bold transition-all shadow-gold-glow"
               >
-                Payment Verifications →
+                Consultation requests →
               </Link>
             </div>
 

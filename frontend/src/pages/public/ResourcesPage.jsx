@@ -4,8 +4,8 @@
  * ZERO local fallback AI text generation.
  */
 
-import { useState, useEffect } from 'react';
-import { useLocation, useSearchParams } from 'react-router-dom';
+import { useState, useEffect, useRef } from 'react';
+import { useLocation } from 'react-router-dom';
 import {
   HiDownload,
   HiDocumentText,
@@ -19,12 +19,7 @@ import {
 } from 'react-icons/hi';
 import { MdOutlineSmartToy } from 'react-icons/md';
 import apiClient from '@/services/api';
-import {
-  queryGroqLegalAI,
-  analyzeDocumentGroq,
-  generateDraftGroq,
-  generateRoadmapGroq,
-} from '@/services/groqLegalAiService';
+
 import { matchAuthoritativeSources } from '@/services/legalSourcesRegistry';
 
 const RESOURCE_ITEMS = [
@@ -253,8 +248,8 @@ const OfficialSourcesCard = ({ sources = [], query = '' }) => {
 
 const ResourcesPage = () => {
   const location = useLocation();
-  const [searchParams] = useSearchParams();
-  const initialPrompt = location.state?.initialPrompt || searchParams.get('prompt') || '';
+  const initialPrompt = location.state?.initialPrompt || '';
+  const submitted = useRef(false);
 
   const [activeTab, setActiveTab]             = useState('ASSISTANT'); // ASSISTANT, ANALYZER, DRAFT, ROADMAP, HISTORY, VAULT
   const [prompt, setPrompt]                   = useState(initialPrompt);
@@ -272,7 +267,8 @@ const ResourcesPage = () => {
 
   // Auto-trigger AI analysis if an initial prompt is passed from home search box
   useEffect(() => {
-    if (initialPrompt && !aiOutput && !isLoading) {
+    if (initialPrompt && !submitted.current) {
+      submitted.current = true;
       runAiChat(initialPrompt);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -294,7 +290,7 @@ const ResourcesPage = () => {
     setTimeout(() => setCopied(false), 2000);
   };
 
-  // AI Chat — queries backend or directly Groq AI Engine
+  // AI Chat — uses the authenticated API
   const runAiChat = async (userPrompt) => {
     setIsLoading(true);
     setIsError(false);
@@ -308,23 +304,9 @@ const ResourcesPage = () => {
       if (res?.categoryEstimate) setCategoryEstimate(res.categoryEstimate);
       const matched = matchAuthoritativeSources(userPrompt);
       setActiveCitations(matched);
-    } catch {
-      // Backend offline or error — fallback directly to Groq AI client
-      try {
-        const directResult = await queryGroqLegalAI(userPrompt);
-        if (directResult && typeof directResult === 'object' && directResult.text) {
-          setAiOutput(directResult.text);
-          setActiveCitations(directResult.citations || matchAuthoritativeSources(userPrompt));
-        } else {
-          setAiOutput(String(directResult));
-          setActiveCitations(matchAuthoritativeSources(userPrompt));
-        }
-        setCategoryEstimate('Groq Llama-3 / OSS (Live Direct)');
-      } catch (directErr) {
-        setIsError(true);
-        const detail = directErr.message || 'Groq AI Service Unavailable';
-        setErrorMessage(`Failed to fetch response from Groq AI Engine: ${detail}`);
-      }
+    } catch (err) {
+      setIsError(true);
+      setErrorMessage(err.message || 'AI service unavailable');
     } finally {
       setIsLoading(false);
     }
@@ -336,7 +318,7 @@ const ResourcesPage = () => {
     runAiChat(prompt.trim());
   };
 
-  // Document Analysis — queries backend or directly Groq AI
+  // Document Analysis — uses the authenticated API
   const handleAnalyzeDocument = async (e) => {
     e.preventDefault();
     if (!documentText.trim()) return;
@@ -349,21 +331,15 @@ const ResourcesPage = () => {
     try {
       const res = await apiClient.post('/ai/analyze-document', { documentText });
       setAiOutput(res?.response || 'Document analysis completed.');
-    } catch {
-      try {
-        const directResponse = await analyzeDocumentGroq(documentText);
-        setAiOutput(directResponse);
-      } catch (directErr) {
-        setIsError(true);
-        const detail = directErr.message || 'Groq AI Service Unavailable';
-        setErrorMessage(`Document analysis failed: ${detail}`);
-      }
+    } catch (err) {
+      setIsError(true);
+      setErrorMessage(err.message || 'AI service unavailable');
     } finally {
       setIsLoading(false);
     }
   };
 
-  // Legal Draft Generation — queries backend or directly Groq AI
+  // Legal Draft Generation — uses the authenticated API
   const handleGenerateDraft = async (e) => {
     e.preventDefault();
 
@@ -375,21 +351,15 @@ const ResourcesPage = () => {
     try {
       const res = await apiClient.post('/ai/generate-draft', { draftType, details: draftDetails });
       setAiOutput(res?.draftContent || 'Legal draft generated successfully.');
-    } catch {
-      try {
-        const directResponse = await generateDraftGroq(draftType, draftDetails);
-        setAiOutput(directResponse);
-      } catch (directErr) {
-        setIsError(true);
-        const detail = directErr.message || 'Groq AI Service Unavailable';
-        setErrorMessage(`Draft generation failed: ${detail}`);
-      }
+    } catch (err) {
+      setIsError(true);
+      setErrorMessage(err.message || 'AI service unavailable');
     } finally {
       setIsLoading(false);
     }
   };
 
-  // Action Roadmap Generation — queries backend or directly Groq AI
+  // Action Roadmap Generation — uses the authenticated API
   const handleGenerateRoadmap = async (e) => {
     e.preventDefault();
     setIsLoading(true);
@@ -401,16 +371,9 @@ const ResourcesPage = () => {
       const res = await apiClient.post('/ai/roadmap', { issue: prompt || 'General legal issue' });
       setAiOutput(res?.roadmap || 'Roadmap generated successfully.');
       setActiveCitations(matchAuthoritativeSources(prompt || 'General legal issue'));
-    } catch {
-      try {
-        const directResponse = await generateRoadmapGroq(prompt || 'General legal issue');
-        setAiOutput(directResponse);
-        setActiveCitations(matchAuthoritativeSources(prompt || 'General legal issue'));
-      } catch (directErr) {
-        setIsError(true);
-        const detail = directErr.message || 'Groq AI Service Unavailable';
-        setErrorMessage(`Action roadmap failed: ${detail}`);
-      }
+    } catch (err) {
+      setIsError(true);
+      setErrorMessage(err.message || 'AI service unavailable');
     } finally {
       setIsLoading(false);
     }

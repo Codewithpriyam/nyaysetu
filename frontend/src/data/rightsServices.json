@@ -1,0 +1,62 @@
+[
+  {
+    "category": "Legal help",
+    "title": "Find a lawyer in India",
+    "portal": "eCourtsIndia",
+    "description": "Browse the lawyer directory. The map opens in Jharkhand, and you can explore other regions.",
+    "action": "Find a lawyer",
+    "keywords": "advocate bar council court",
+    "icon": "🔍",
+    "url": "https://barcouncils.ecourtsindia.com/?region=jharkhand&layer=lawyers#explore"
+  },
+  {
+    "category": "Legal help",
+    "title": "Free legal aid",
+    "portal": "Legal Services Application",
+    "description": "Open the online application form to request free legal assistance.",
+    "action": "Apply for aid",
+    "keywords": "lawyer advocate assistance",
+    "icon": "⚖️",
+    "url": "https://scourtapp.nic.in/lsams/nologin/applicationFiling.action?requestLocale=en"
+  },
+  {
+    "category": "Cyber & mobile",
+    "title": "Cyber Crime Complaint",
+    "portal": "National Cyber Crime Reporting Portal",
+    "description": "Report an online scam, financial fraud or another cybercrime.",
+    "action": "Report cybercrime",
+    "keywords": "cybercrime digital phishing UPI",
+    "icon": "💻",
+    "url": "https://cybercrime.gov.in/home?utm_source=chatgpt.com"
+  },
+  {
+    "category": "Traffic",
+    "title": "eChallan Services",
+    "portal": "Parivahan eChallan",
+    "description": "Check a traffic challan and view available payment options.",
+    "action": "Check challan",
+    "keywords": "echalan fine vehicle traffic police",
+    "icon": "🚗",
+    "url": "https://echallan.parivahan.gov.in/index/challan-services"
+  },
+  {
+    "category": "Cyber & mobile",
+    "title": "Mobile phone is lost or stolen",
+    "portal": "CEIR",
+    "description": "Request a block on a missing mobile phone or check the status of an earlier request.",
+    "action": "Open CEIR",
+    "keywords": "IMEI theft smartphone handset",
+    "icon": "📱",
+    "url": "https://www.ceir.gov.in/Home/index.jsp"
+  },
+  {
+    "category": "Banking",
+    "title": "Banking complaints",
+    "portal": "RBI Complaint Management System",
+    "description": "File a banking complaint or track a complaint you have already submitted.",
+    "action": "Open RBI portal",
+    "keywords": "bank finance refund ATM UPI ombudsman",
+    "icon": "🏦",
+    "url": "https://cms.rbi.org.in/cms/indexpage.html#eng"
+  }
+]

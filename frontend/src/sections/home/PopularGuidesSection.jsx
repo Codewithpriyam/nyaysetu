@@ -33,9 +33,6 @@ const PopularGuidesSection = () => {
     });
   });
 
-  const handleProblemClick = (problem) => {
-    navigate(`${ROUTES.KNOW_YOUR_RIGHTS}?q=${encodeURIComponent(problem)}`);
-  };
 
   return (
     <section ref={sectionRef} id="guides" className="bg-ct-void section-padding">
@@ -66,7 +63,7 @@ const PopularGuidesSection = () => {
                 className="guide-card cursor-pointer"
               >
                 <button
-                  onClick={() => handleProblemClick(item.problem)}
+                  onClick={() => navigate(buildRoute(ROUTES.CATEGORY, { slug: item.category }))}
                   className="w-full text-left glass-card p-5 hover:border-ct-gold/50 transition-all duration-300 hover:-translate-y-0.5 hover:shadow-court-hover group"
                   aria-label={`Know my rights: ${item.problem}`}
                 >

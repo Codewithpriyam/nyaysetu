@@ -1,9 +1,10 @@
 /**
  * NyayaSetu — Sign Up Page
  * Clerk SignUp component wrapped in the NyayaSetu dark courtroom + gold theme.
- * Public sign-up — creates normal citizen users only.
+ * Backend role checks determine the dashboard after sign-up.
  */
 import { SignUp } from '@clerk/clerk-react';
+import { ROUTES } from '@/constants/routes';
 
 const SignUpPage = () => (
   <div className="min-h-screen bg-ct-void flex items-center justify-center px-4 pt-28 pb-16">
@@ -37,7 +38,8 @@ const SignUpPage = () => (
 
       <SignUp
         routing="hash"
-        afterSignUpUrl="/dashboard"
+        forceRedirectUrl={ROUTES.HOME}
+        signInForceRedirectUrl={ROUTES.HOME}
         signInUrl="/sign-in"
       />
     </div>

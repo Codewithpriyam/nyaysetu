@@ -119,7 +119,7 @@ public class CaseController {
 
         // OBJECT-LEVEL SECURITY: Check if user is case owner, assigned lawyer, or admin
         boolean isUserOwner = c.getUser() != null && c.getUser().getId().equals(user.getId());
-        boolean isAssignedLawyer = c.getLawyer() != null && c.getLawyer().getUser() != null && c.getLawyer().getUser().getId().equals(user.getId());
+        boolean isAssignedLawyer = user.getRole() == Role.LAWYER && c.getLawyer() != null && c.getLawyer().getUser() != null && c.getLawyer().getUser().getId().equals(user.getId());
         boolean isAdmin = user.getRole() == Role.ADMIN;
 
         if (!isUserOwner && !isAssignedLawyer && !isAdmin) {
@@ -139,10 +139,9 @@ public class CaseController {
 
     // ─── Add Document to Case ────────────────────────────────────────────────
     @PostMapping("/cases/{id}/documents")
-    public ResponseEntity<?> addCaseDocument(
-            @AuthenticationPrincipal Object principal,
-            @PathVariable Long id,
-            @RequestBody Map<String, String> body) {
+    public ResponseEntity<?> addCaseDocument(@AuthenticationPrincipal Object principal,
+            @PathVariable Long id, @RequestParam("file") org.springframework.web.multipart.MultipartFile file)
+            throws java.io.IOException {
 
         if (!(principal instanceof User user)) return ResponseEntity.status(401).build();
 
@@ -151,7 +150,7 @@ public class CaseController {
 
         LegalCase c = caseOpt.get();
         boolean isUserOwner = c.getUser() != null && c.getUser().getId().equals(user.getId());
-        boolean isAssignedLawyer = c.getLawyer() != null && c.getLawyer().getUser() != null && c.getLawyer().getUser().getId().equals(user.getId());
+        boolean isAssignedLawyer = user.getRole() == Role.LAWYER && c.getLawyer() != null && c.getLawyer().getUser() != null && c.getLawyer().getUser().getId().equals(user.getId());
 
         if (!isUserOwner && !isAssignedLawyer && user.getRole() != Role.ADMIN) {
             return ResponseEntity.status(403).body("Access Denied");
@@ -160,16 +159,29 @@ public class CaseController {
         CaseDocument doc = new CaseDocument();
         doc.setLegalCase(c);
         doc.setUploadedBy(user);
-        doc.setFileName(body.getOrDefault("fileName", "Document.pdf"));
-        doc.setFilePath(body.getOrDefault("filePath", "/vault/documents/" + doc.getFileName()));
-        doc.setDocumentType(body.getOrDefault("documentType", "EVIDENCE"));
-        doc.setMimeType(body.getOrDefault("mimeType", "application/pdf"));
+        var stored = com.nyaysetu.backend.service.PrivateFiles.store(file, "cases", id, true);
+        doc.setFileName(file.getOriginalFilename());
+        doc.setFilePath(stored.name());
+        doc.setDocumentType("EVIDENCE");
+        doc.setMimeType(stored.type());
 
         CaseDocument saved = documentRepository.save(doc);
         return ResponseEntity.ok(CaseDocumentDto.fromEntity(saved));
     }
 
     // ─── Lawyer Assigned Cases ──────────────────────────────────────────────
+    @GetMapping("/cases/{id}/documents/{documentId}")
+    public ResponseEntity<?> download(@AuthenticationPrincipal User user, @PathVariable Long id,
+                                      @PathVariable Long documentId) {
+        var doc = documentRepository.findById(documentId).orElse(null);
+        if (doc == null || !doc.getLegalCase().getId().equals(id)) return ResponseEntity.notFound().build();
+        var c = doc.getLegalCase();
+        if (!user.getId().equals(c.getUser().getId()) && user.getRole() != Role.ADMIN
+                && !(user.getRole() == Role.LAWYER && c.getLawyer() != null && c.getLawyer().getUser() != null
+                && user.getId().equals(c.getLawyer().getUser().getId()))) return ResponseEntity.status(403).build();
+        return com.nyaysetu.backend.service.PrivateFiles.download("cases", id, doc.getFilePath());
+    }
+
     @GetMapping("/lawyer/cases")
     public ResponseEntity<?> getLawyerAssignedCases(@AuthenticationPrincipal User user) {
         if (user == null) return ResponseEntity.status(401).build();

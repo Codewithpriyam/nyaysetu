@@ -291,30 +291,6 @@ const NavBar = () => {
             {/* Signed In — DASHBOARD Shortcut & User Avatar */}
             {isLoaded && isSignedIn && (
               <div className="flex items-center gap-3">
-                {user?.primaryEmailAddress?.emailAddress?.toLowerCase().includes('priyamsingh504') ? (
-                  <Link
-                    to={ROUTES.ADMIN_DASHBOARD}
-                    className="hidden sm:flex items-center gap-1.5 glass-button px-3.5 py-1.5 font-inter text-[10px] uppercase tracking-widest font-bold"
-                    style={{ borderColor: 'rgba(239, 68, 68, 0.25)', background: 'rgba(239, 68, 68, 0.08)' }}
-                    title="Go to Admin Panel"
-                  >
-                    <HiScale size={14} className="text-red-400" />
-                    <span className="text-red-400">Admin Panel</span>
-                  </Link>
-                ) : (
-                  user?.primaryEmailAddress?.emailAddress?.toLowerCase().includes('shruti') ||
-                  user?.primaryEmailAddress?.emailAddress?.toLowerCase().includes('prince') ||
-                  user?.primaryEmailAddress?.emailAddress?.toLowerCase().includes('singhshruti11122002')
-                ) ? (
-                  <Link
-                    to={ROUTES.LAWYER_DASHBOARD}
-                    className="hidden sm:flex items-center gap-1.5 glass-button glass-button-primary px-3.5 py-1.5 font-inter text-[10px] uppercase tracking-widest font-bold"
-                    title="Go to Advocate Portal"
-                  >
-                    <HiScale size={14} />
-                    <span>Advocate Portal</span>
-                  </Link>
-                ) : (
                   <Link
                     to={ROUTES.DASHBOARD}
                     className="hidden sm:flex items-center gap-1.5 glass-button glass-button-primary px-3.5 py-1.5 font-inter text-[10px] uppercase tracking-widest font-bold"
@@ -323,7 +299,6 @@ const NavBar = () => {
                     <HiScale size={14} />
                     <span>Dashboard</span>
                   </Link>
-                )}
 
                 {/* Clerk Avatar Dropdown */}
                 <UserButton

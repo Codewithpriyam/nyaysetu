@@ -30,28 +30,8 @@ public class ClerkJwtAuthenticationConverter implements Converter<Jwt, AbstractA
             return null;
         }
 
-        // Extract email and name from Clerk JWT claims if available
-        String email = jwt.getClaimAsString("email");
-        if (email == null) {
-            Map<String, Object> claims = jwt.getClaims();
-            if (claims.containsKey("email_address")) {
-                email = claims.get("email_address").toString();
-            } else if (claims.containsKey("primary_email_address")) {
-                email = claims.get("primary_email_address").toString();
-            } else if (claims.containsKey("email_addresses")) {
-                Object addrs = claims.get("email_addresses");
-                if (addrs instanceof List && !((List<?>) addrs).isEmpty()) {
-                    Object first = ((List<?>) addrs).get(0);
-                    if (first instanceof Map) {
-                        Object addrObj = ((Map<?, ?>) first).get("email_address");
-                        if (addrObj != null) email = addrObj.toString();
-                    } else if (first != null) {
-                        email = first.toString();
-                    }
-                }
-            }
-        }
-
+        String email = Boolean.TRUE.equals(jwt.getClaim("email_verified"))
+                ? jwt.getClaimAsString("email") : null;
         String fullName = jwt.getClaimAsString("name");
         if (fullName == null) {
             String firstName = jwt.getClaimAsString("first_name");

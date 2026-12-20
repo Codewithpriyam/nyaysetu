@@ -21,127 +21,42 @@ public class UserService {
     @Autowired
     private LawyerProfileRepository lawyerProfileRepository;
 
-    @Value("${admin.email:priyamsingh504@gmail.com}")
+    @Value("${admin.email:}")
     private String adminEmail;
 
-    @Transactional
-    public User getOrCreateUser(String clerkUserId, String email, String fullName) {
-        Optional<User> existingOpt = userRepository.findByClerkUserId(clerkUserId);
-        if (existingOpt.isEmpty() && clerkUserId != null) {
-            existingOpt = userRepository.findAll().stream()
-                    .filter(u -> u.getClerkUserId() != null && u.getClerkUserId().equalsIgnoreCase(clerkUserId.trim()))
-                    .findFirst();
-        }
-        if (existingOpt.isEmpty() && email != null && !email.isBlank()) {
-            existingOpt = userRepository.findByEmail(email.trim());
-        }
-
-        boolean isBootstrapAdmin = (email != null && email.equalsIgnoreCase(adminEmail.trim()))
-                || (clerkUserId != null && clerkUserId.equalsIgnoreCase("user_3HbuiMTxSZfafPLIbNPEvHKtl70"))
-                || (email != null && email.toLowerCase().contains("priyamsingh504"));
-
-        if (existingOpt.isPresent()) {
-            User user = existingOpt.get();
-            boolean updated = false;
-            if (clerkUserId != null && !clerkUserId.equalsIgnoreCase(user.getClerkUserId())) {
-                user.setClerkUserId(clerkUserId);
-                updated = true;
-            }
-            if (email != null && !email.isBlank() && !email.equals(user.getEmail())) {
-                user.setEmail(email);
-                updated = true;
-            }
-            if (fullName != null && !fullName.isBlank() && !fullName.equals(user.getFullName())) {
-                user.setFullName(fullName);
-                updated = true;
-            }
-            if (isBootstrapAdmin && user.getRole() != Role.ADMIN) {
-                user.setRole(Role.ADMIN);
-                updated = true;
-            }
-            checkAndAutoLinkLawyer(user);
-            if (updated) {
-                user = userRepository.save(user);
-            }
-            return user;
-        }
-
-        // New registration synchronization
-        User newUser = new User();
-        newUser.setClerkUserId(clerkUserId);
-        newUser.setEmail(email != null && !email.isBlank() ? email : clerkUserId + "@clerk.user");
-        newUser.setFullName(fullName != null && !fullName.isBlank() ? fullName : "Citizen User");
-
-        if (isBootstrapAdmin) {
-            newUser.setRole(Role.ADMIN);
-        } else {
-            newUser.setRole(Role.USER);
-        }
-
-        User savedUser = userRepository.save(newUser);
-        checkAndAutoLinkLawyer(savedUser);
-        return savedUser;
-    }
+    @Value("${lawyer.mappings:}")
+    private String mappings;
 
     @Transactional
-    public User syncClientProfile(User user, String clientEmail, String clientName) {
-        boolean updated = false;
-        if (clientEmail != null && !clientEmail.isBlank() && !clientEmail.equals(user.getEmail())) {
-            user.setEmail(clientEmail.trim());
-            updated = true;
+    public User getOrCreateUser(String subject, String verifiedEmail, String name) {
+        User user = userRepository.findByClerkUserId(subject).orElseGet(User::new);
+        if (user.getClerkUserId() != null && !subject.equals(user.getClerkUserId())) {
+            throw new org.springframework.security.authentication.BadCredentialsException("Invalid subject");
         }
-        if (clientName != null && !clientName.isBlank() && !clientName.equals(user.getFullName())) {
-            user.setFullName(clientName.trim());
-            updated = true;
+        user.setClerkUserId(subject);
+        String email = verifiedEmail == null ? "" : verifiedEmail.trim();
+        user.setEmail(email.isEmpty() ? subject + "@clerk.user" : email);
+        if (name != null && !name.isBlank()) user.setFullName(name);
+        if (user.getFullName() == null) user.setFullName("Citizen User");
+        if (user.getId() == null) userRepository.save(user);
+
+        var linked = lawyerProfileRepository.findByUserId(user.getId());
+        Role role = user.isManuallyLinked() && linked.isPresent() ? Role.LAWYER : Role.USER;
+        if (!email.isEmpty() && email.equalsIgnoreCase(adminEmail.trim())) {
+            role = Role.ADMIN;
+        } else if (!email.isEmpty() && !user.isManuallyLinked()) {
+            for (String entry : mappings.split(",")) {
+                String[] pair = entry.split("=", 2);
+                if (pair.length != 2 || !pair[0].trim().equalsIgnoreCase(email)) continue;
+                var profile = lawyerProfileRepository.findBySlug(pair[1].trim()).orElse(null);
+                if (profile == null || (linked.isPresent() && !linked.get().getId().equals(profile.getId()))) break;
+                if (profile.getUser() == null) profile.setUser(user);
+                if (user.getId().equals(profile.getUser().getId())) role = Role.LAWYER;
+                break;
+            }
         }
-
-        boolean isBootstrapAdmin = (user.getEmail() != null && user.getEmail().equalsIgnoreCase(adminEmail.trim()))
-                || (clientEmail != null && clientEmail.equalsIgnoreCase(adminEmail.trim()))
-                || (user.getClerkUserId() != null && user.getClerkUserId().equalsIgnoreCase("user_3HbuiMTxSZfafPLIbNPEvHKtl70"))
-                || (user.getEmail() != null && user.getEmail().toLowerCase().contains("priyamsingh504"))
-                || (clientEmail != null && clientEmail.toLowerCase().contains("priyamsingh504"));
-
-        if (isBootstrapAdmin && user.getRole() != Role.ADMIN) {
-            user.setRole(Role.ADMIN);
-            updated = true;
-        }
-
-        checkAndAutoLinkLawyer(user);
-
-        if (updated) {
-            user = userRepository.save(user);
-        }
+        user.setRole(role);
         return user;
-    }
-
-    private void checkAndAutoLinkLawyer(User user) {
-        if (user == null || user.getEmail() == null || user.getRole() == Role.ADMIN) return;
-
-        String lowerEmail = user.getEmail().toLowerCase().trim();
-
-        if (lowerEmail.contains("prince")) {
-            if (user.getRole() != Role.LAWYER) {
-                user.setRole(Role.LAWYER);
-                userRepository.save(user);
-            }
-            lawyerProfileRepository.findBySlug("prince-kumar").ifPresent(lp -> {
-                if (lp.getUser() == null || !lp.getUser().getId().equals(user.getId())) {
-                    lp.setUser(user);
-                    lawyerProfileRepository.save(lp);
-                }
-            });
-        } else if (lowerEmail.contains("shruti")) {
-            if (user.getRole() != Role.LAWYER) {
-                user.setRole(Role.LAWYER);
-                userRepository.save(user);
-            }
-            lawyerProfileRepository.findBySlug("shruti").ifPresent(lp -> {
-                if (lp.getUser() == null || !lp.getUser().getId().equals(user.getId())) {
-                    lp.setUser(user);
-                    lawyerProfileRepository.save(lp);
-                }
-            });
-        }
     }
 
     public UserDto getUserDto(User user) {

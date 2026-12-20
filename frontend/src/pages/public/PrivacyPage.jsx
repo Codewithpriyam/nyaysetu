@@ -20,9 +20,9 @@ const PrivacyPage = () => {
             <p>
               User authentication is managed via Clerk's OAuth2 infrastructure. We store only essential profile fields (name, verified email address, Clerk User ID, and role) in our MySQL database. Passwords are never handled or stored on NyayaSetu servers.
             </p>
-            <h3 className="font-calluna text-xl font-bold text-ct-gold pt-2">2. Manual UPI Payments & Screenshots</h3>
+            <h3 className="font-calluna text-xl font-bold text-ct-gold pt-2">2. Consultation payments</h3>
             <p>
-              Transaction Reference Numbers (UTRs) and payment screenshot files are stored securely with strict object-level authorization rules. Payment records are visible only to the citizen who submitted the payment and the designated Bar Council advocate.
+              Razorpay processes test payments. NyayaSetu stores order and payment references, amounts and booking status. The client, assigned advocate and authorized administrators can view the relevant records.
             </p>
             <h3 className="font-calluna text-xl font-bold text-ct-gold pt-2">3. Encrypted Vault Storage</h3>
             <p>
