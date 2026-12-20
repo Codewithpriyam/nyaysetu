@@ -1,0 +1,218 @@
+[
+  {
+    "setNumber": 1,
+    "title": "Police, Banking & Consumer Rights",
+    "categories": [
+      {
+        "id": "police-crime",
+        "slug": "police-crime",
+        "title": "Police & Crime",
+        "label": "Police & Crime",
+        "icon": "👮",
+        "image": "/img/categories/police-crime.png",
+        "rightsCount": 14,
+        "description": "Police complaints, FIR registration, arrest rights, bail procedure, and criminal defense basics.",
+        "examples": [
+          "Police refuse to record a complaint",
+          "Threats from a neighbour",
+          "A stolen phone"
+        ],
+        "authorities": [
+          "Police Station",
+          "Magistrate Court",
+          "State Human Rights Commission"
+        ],
+        "problemTitle": "Police complaints",
+        "problemSummary": "Police refuse to record a complaint.  Threats from a neighbour.  A stolen phone."
+      },
+      {
+        "id": "banking-finance",
+        "slug": "banking-finance",
+        "title": "Banking & Finance",
+        "label": "Banking & Finance",
+        "icon": "🏦",
+        "image": "/img/categories/banking-finance.png",
+        "rightsCount": 18,
+        "description": "Unauthorized UPI transfers, ATM cash failure, loan disputes, credit card fraud, and insurance claims.",
+        "examples": [
+          "Money debited but UPI payment failed",
+          "ATM did not dispense cash",
+          "Unexpected loan charges"
+        ],
+        "authorities": [
+          "RBI Banking Ombudsman",
+          "IRDAI",
+          "Debt Recovery Tribunal"
+        ],
+        "problemTitle": "Banking disputes",
+        "problemSummary": "Money debited but UPI payment failed.  ATM did not dispense cash.  Unexpected loan charges."
+      },
+      {
+        "id": "consumer-rights",
+        "slug": "consumer-rights",
+        "title": "Consumer Rights",
+        "label": "Consumer Rights",
+        "icon": "🛒",
+        "image": "/img/categories/consumer-rights.png",
+        "rightsCount": 22,
+        "description": "Defective products, refund denial, warranty disputes, e-commerce fraud, and service deficiency.",
+        "examples": [
+          "Defective goods",
+          "Refund not received",
+          "Online order never delivered"
+        ],
+        "authorities": [
+          "District Consumer Forum",
+          "NCDRC",
+          "National Consumer Helpline"
+        ],
+        "problemTitle": "Shopping and refunds",
+        "problemSummary": "Defective goods.  Refund not received.  Online order never delivered."
+      }
+    ]
+  },
+  {
+    "setNumber": 2,
+    "title": "Travel, Employment & Property",
+    "categories": [
+      {
+        "id": "travel-transport",
+        "slug": "travel-transport",
+        "title": "Travel & Transport",
+        "label": "Travel & Transport",
+        "icon": "🚂",
+        "image": "/img/categories/travel-transport.png",
+        "rightsCount": 12,
+        "description": "Flight cancellations, railway refund delays, luggage loss, cab overcharging, and hotel disputes.",
+        "examples": [
+          "Wrong traffic challan",
+          "Train refund delay",
+          "Road accident claim"
+        ],
+        "authorities": [
+          "DGCA",
+          "Railway Claims Tribunal",
+          "Consumer Forum"
+        ],
+        "problemTitle": "Travel and traffic",
+        "problemSummary": "Wrong traffic challan.  Train refund delay.  Road accident claim."
+      },
+      {
+        "id": "employment-workplace",
+        "slug": "employment-workplace",
+        "title": "Employment & Workplace",
+        "label": "Employment & Workplace",
+        "icon": "💼",
+        "image": "/img/categories/employment-workplace.png",
+        "rightsCount": 16,
+        "description": "Unpaid salaries, wrongful termination, notice period pay, PF non-deposit, and workplace harassment.",
+        "examples": [
+          "Salary not paid",
+          "Dismissal without notice",
+          "Workplace harassment"
+        ],
+        "authorities": [
+          "Labour Commissioner",
+          "EPFO",
+          "Labour Court"
+        ],
+        "problemTitle": "Work and wages",
+        "problemSummary": "Salary not paid.  Dismissal without notice.  Workplace harassment."
+      },
+      {
+        "id": "property-rental",
+        "slug": "property-rental",
+        "title": "Property & Rental",
+        "label": "Property & Rental",
+        "icon": "🏠",
+        "image": "/img/categories/property-rental.png",
+        "rightsCount": 20,
+        "description": "Security deposit refund, rental agreement breaches, illegal eviction, RERA builder delays, and society NOC.",
+        "examples": [
+          "Security deposit withheld",
+          "Land boundary dispute",
+          "Eviction notice"
+        ],
+        "authorities": [
+          "RERA Tribunal",
+          "Rent Controller Court",
+          "Civil Court"
+        ],
+        "problemTitle": "Rent and property",
+        "problemSummary": "Security deposit withheld.  Land boundary dispute.  Eviction notice."
+      }
+    ]
+  },
+  {
+    "setNumber": 3,
+    "title": "Cyber, Business & Court Procedures",
+    "categories": [
+      {
+        "id": "cyber-digital",
+        "slug": "cyber-digital",
+        "title": "Cyber & Digital",
+        "label": "Cyber & Digital",
+        "icon": "💻",
+        "image": "/img/categories/cyber-digital.png",
+        "rightsCount": 15,
+        "description": "OTP financial fraud, account hacking, online harassment, identity theft, and fake investment scams.",
+        "examples": [
+          "Fake job offer",
+          "Account hacked",
+          "UPI scam"
+        ],
+        "authorities": [
+          "National Cyber Crime Portal (1930)",
+          "Cyber Cell Police",
+          "IT Adjudicating Officer"
+        ],
+        "problemTitle": "Online fraud",
+        "problemSummary": "Fake job offer.  Account hacked.  UPI scam."
+      },
+      {
+        "id": "business-company",
+        "slug": "business-company",
+        "title": "Business & Company",
+        "label": "Business & Company",
+        "icon": "🏢",
+        "image": "/img/categories/general-court.png",
+        "rightsCount": 19,
+        "description": "Client non-payment, vendor breach of contract, startup registration, MSME payment delay, and partnership disputes.",
+        "examples": [
+          "Unpaid invoices",
+          "Supplier missed delivery",
+          "Disagreement between partners"
+        ],
+        "authorities": [
+          "MSME Samadhaan",
+          "NCLT",
+          "Arbitration Tribunal"
+        ],
+        "problemTitle": "Small business disputes",
+        "problemSummary": "Unpaid invoices.  Supplier missed delivery.  Disagreement between partners."
+      },
+      {
+        "id": "general-legal",
+        "slug": "general-legal",
+        "title": "Court & General Legal",
+        "label": "Court & General Legal",
+        "icon": "⚖️",
+        "image": "/img/categories/general-court.png",
+        "rightsCount": 25,
+        "description": "Legal notice response, RTI application process, affidavit drafting, consumer court process, and court summons.",
+        "examples": [
+          "Maintenance after separation",
+          "Child custody",
+          "Inheritance dispute"
+        ],
+        "authorities": [
+          "District Court",
+          "High Court",
+          "Supreme Court of India"
+        ],
+        "problemTitle": "Family disputes",
+        "problemSummary": "Maintenance after separation.  Child custody.  Inheritance dispute."
+      }
+    ]
+  }
+]

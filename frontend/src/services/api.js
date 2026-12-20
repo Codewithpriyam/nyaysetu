@@ -5,7 +5,27 @@
 
 import axios from 'axios';
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || import.meta.env.VITE_API_URL || 'http://localhost:8080/api/v1';
+const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '::1', '']);
+
+/**
+ * Resolves the backend API base URL without falling back to localhost on deployed origins.
+ */
+export function resolveApiBaseUrl(
+  env = import.meta.env,
+  hostname = typeof window !== 'undefined' ? window.location.hostname : 'localhost'
+) {
+  const configured = (env?.VITE_API_BASE_URL || env?.VITE_API_URL || '').trim().replace(/\/+$/, '');
+  const isLocalOrigin = LOCAL_HOSTS.has((hostname || '').toLowerCase());
+  if (configured) {
+    if (!isLocalOrigin && /^https?:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/i.test(configured)) {
+      return '';
+    }
+    return configured;
+  }
+  return isLocalOrigin ? 'http://localhost:8080/api/v1' : '';
+}
+
+const API_BASE_URL = resolveApiBaseUrl();
 
 const apiClient = axios.create({
   baseURL: API_BASE_URL,
@@ -26,16 +46,12 @@ export function setTokenProvider(fn) {
 
 // ─── Request interceptor: attach JWT ────────────────────────────────────────
 apiClient.interceptors.request.use(async (config) => {
-  if (_getToken) {
-    try {
-      const token = await _getToken();
-      if (token) {
-        config.headers.Authorization = `Bearer ${token}`;
-      }
-    } catch {
-      // Token fetch failed — request proceeds without auth header
-    }
+  if (!API_BASE_URL) {
+    throw new Error('Service configuration error: VITE_API_BASE_URL is not set for this deployment.');
   }
+  const token = await _getToken?.();
+  if (!token) throw new Error('Sign in to use this service.');
+  config.headers.Authorization = 'Bearer ' + token;
   return config;
 });
 
@@ -44,7 +60,8 @@ apiClient.interceptors.response.use(
   (response) => response.data,
   (error) => {
     const status  = error.response?.status;
-    const message = error.response?.data?.message || error.message;
+    const message = error.response?.data?.message || error.response?.data?.error ||
+      (typeof error.response?.data === 'string' ? error.response.data : error.message);
 
     // Construct a normalized error
     const normalized = {
@@ -55,8 +72,7 @@ apiClient.interceptors.response.use(
     };
 
     if (status === 401) {
-      // Unauthenticated — redirect to sign-in
-      window.location.href = '/sign-in';
+      normalized.message = 'The request could not be authenticated. Please retry or sign in again.';
     }
 
     if (status === 403) {

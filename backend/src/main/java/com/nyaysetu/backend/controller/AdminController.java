@@ -104,6 +104,7 @@ public class AdminController {
         return ResponseEntity.ok(unlinked);
     }
 
+    @org.springframework.transaction.annotation.Transactional
     @PostMapping("/lawyers/{lawyerId}/map-user")
     public ResponseEntity<?> mapUserToLawyer(
             @PathVariable Long lawyerId,
@@ -129,6 +130,11 @@ public class AdminController {
         }
 
         User user = userOpt.get();
+        if (profileOpt.get().getUser() != null || user.getRole() != Role.USER
+                || lawyerProfileRepository.findByUserId(user.getId()).isPresent()) {
+            return ResponseEntity.status(409).body("Account or profile already assigned");
+        }
+        user.setManuallyLinked(true);
         user.setRole(Role.LAWYER);
         userRepository.save(user);
 
@@ -150,10 +156,10 @@ public class AdminController {
     @GetMapping("/consultations")
     public ResponseEntity<?> getAllConsultations() {
         List<Consultation> list = consultationRepository.findAll();
-        return ResponseEntity.ok(list);
+        return ResponseEntity.ok(list.stream().map(c -> com.nyaysetu.backend.dto.ConsultationResponseDto.fromEntity(c, false)).toList());
     }
 
-    // ─── 5. PAYMENTS MONITOR & VERIFICATION ─────────────────────────────────
+    // 5. PAYMENTS MONITOR & VERIFICATION ─────────────────────────────────
     @GetMapping("/payments")
     public ResponseEntity<?> getAllPayments() {
         List<Payment> payments = paymentRepository.findAllByOrderByCreatedAtDesc();
@@ -168,7 +174,7 @@ public class AdminController {
         long verifiedCount = list.stream().filter(p -> "VERIFIED".equalsIgnoreCase(p.getStatus())).count();
         long pendingCount = list.stream().filter(p -> "PENDING".equalsIgnoreCase(p.getStatus())).count();
         long rejectedCount = list.stream().filter(p -> "REJECTED".equalsIgnoreCase(p.getStatus())).count();
-        long youpiCount = list.stream().filter(p -> "YOUPI_UPI".equalsIgnoreCase(p.getPaymentMethod()) || (p.getGatewaySessionId() != null && !p.getGatewaySessionId().isBlank())).count();
+        long razorpayCount = list.stream().filter(p -> "RAZORPAY".equalsIgnoreCase(p.getPaymentMethod())).count();
         double totalVolume = list.stream().filter(p -> "VERIFIED".equalsIgnoreCase(p.getStatus()) && p.getAmount() != null).mapToDouble(Payment::getAmount).sum();
 
         double totalPlatformFee = list.stream().filter(p -> "VERIFIED".equalsIgnoreCase(p.getStatus()) && p.getPlatformFee() != null).mapToDouble(Payment::getPlatformFee).sum();
@@ -180,48 +186,16 @@ public class AdminController {
         metrics.put("verifiedCount", verifiedCount);
         metrics.put("pendingCount", pendingCount);
         metrics.put("rejectedCount", rejectedCount);
-        metrics.put("youpiCount", youpiCount);
+        metrics.put("razorpayCount", razorpayCount);
         metrics.put("totalRevenue", totalVolume);
         metrics.put("totalPlatformFee", totalPlatformFee);
         metrics.put("totalAdvocatePayout", totalAdvocatePayout);
         metrics.put("pendingPayoutCount", pendingPayoutCount);
-        metrics.put("averageAmount", verifiedCount > 0 ? (totalVolume / verifiedCount) : 500.0);
-        metrics.put("gatewayStatus", "ACTIVE_HEALTHY");
-        metrics.put("observerMesh", "SMS + GMAIL TRIPLE MESH ONLINE");
-        metrics.put("routingModel", "METHOD_B_CENTRAL_ADMIN_ESCROW");
-        metrics.put("adminVpa", "8873932040@ptsbi");
-
+        metrics.put("averageAmount", verifiedCount > 0 ? (totalVolume / verifiedCount) : 0.0);
         return ResponseEntity.ok(metrics);
     }
 
-    @PatchMapping("/payments/{id}/verify")
-    public ResponseEntity<?> verifyPayment(
-            @PathVariable Long id,
-            @RequestBody Map<String, String> body,
-            HttpServletRequest request) {
-
-        String status = body.getOrDefault("status", "VERIFIED");
-        Optional<Payment> paymentOpt = paymentRepository.findById(id);
-
-        if (paymentOpt.isEmpty()) return ResponseEntity.notFound().build();
-
-        Payment p = paymentOpt.get();
-        p.setStatus(status);
-        p.setVerifiedBy("ADMIN");
-        p.setVerifiedAt(LocalDateTime.now());
-        paymentRepository.save(p);
-
-        if (p.getConsultation() != null) {
-            Consultation c = p.getConsultation();
-            c.setStatus("VERIFIED".equalsIgnoreCase(status) ? "PAYMENT_VERIFIED" : "REJECTED");
-            consultationRepository.save(c);
-        }
-
-        auditLogRepository.save(new AuditLog("ADMIN", "ADMIN_STATUS_" + status, "Payment", p.getId(), request.getRemoteAddr()));
-
-        return ResponseEntity.ok(PaymentDto.fromEntity(p));
-    }
-
+    @org.springframework.transaction.annotation.Transactional
     @PatchMapping("/payments/{id}/payout")
     public ResponseEntity<?> updatePayoutStatus(
             @PathVariable Long id,
@@ -234,6 +208,8 @@ public class AdminController {
         if (paymentOpt.isEmpty()) return ResponseEntity.notFound().build();
 
         Payment p = paymentOpt.get();
+        if (p.getConsultation().getBookingId() != null && !"COMPLETED".equals(p.getConsultation().getStatus())) return ResponseEntity.status(409).build();
+        if (!"VERIFIED".equals(p.getStatus()) || !"SETTLED".equals(payoutStatus)) return ResponseEntity.status(409).build();
         p.setPayoutStatus(payoutStatus);
         paymentRepository.save(p);
 

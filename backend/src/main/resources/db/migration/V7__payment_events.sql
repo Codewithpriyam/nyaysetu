@@ -1,0 +1,5 @@
+ALTER TABLE payments
+    MODIFY COLUMN utr_number VARCHAR(100) NULL,
+    MODIFY COLUMN receiving_vpa VARCHAR(255) NULL,
+    ADD COLUMN revision BIGINT NOT NULL DEFAULT 0,
+    ADD COLUMN published_revision BIGINT NOT NULL DEFAULT -1;

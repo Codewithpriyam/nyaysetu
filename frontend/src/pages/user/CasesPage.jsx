@@ -53,25 +53,15 @@ const CasesPage = () => {
       if (res && res.id) {
         setCases((prev) => [res, ...prev]);
       }
-    } catch {
-      // Local fallback for client UI reactivity
-      const newCase = {
-        id: Date.now(),
-        title,
-        category,
-        courtName,
-        caseNumber: 'CC/NS/2026/' + Math.floor(100000 + Math.random() * 900000),
-        status: 'ACTIVE',
-        priority,
-        filingDate: new Date().toISOString().split('T')[0],
-      };
-      setCases((prev) => [newCase, ...prev]);
-    } finally {
+    } catch (err) {
       setIsSubmitting(false);
-      setShowCreateModal(false);
-      setTitle('');
-      setDescription('');
+      window.alert(err.message);
+      return;
     }
+    setIsSubmitting(false);
+    setShowCreateModal(false);
+    setTitle('');
+    setDescription('');
   };
 
   const filteredCases = cases.filter((c) => {

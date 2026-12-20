@@ -38,9 +38,10 @@ public class LawyerProfile {
 
     @Column(length = 2000)
     private String bio;
+    private String specialization;
+    public String getSpecialization() { return specialization; }
+    public void setSpecialization(String value) { specialization = value; }
 
-    private String upiId = "nyaysetu@upi";
-    private String qrImage = "/img/qrcodes/priya_sharma_qr.png";
 
     private String languages;
     private String verificationStatus = "VERIFIED";
@@ -77,10 +78,10 @@ public class LawyerProfile {
     public void setConsultationCount(Integer consultationCount) { this.consultationCount = consultationCount; }
 
     public Double getPricePerMinute() { 
-        return (pricePerMinute != null && pricePerMinute > 0) ? pricePerMinute : 25.0; 
+        return pricePerMinute;
     }
     public void setPricePerMinute(Double pricePerMinute) { 
-        this.pricePerMinute = (pricePerMinute != null && pricePerMinute > 0) ? pricePerMinute : 25.0; 
+        this.pricePerMinute = pricePerMinute;
     }
 
     public String getProfileImage() { return profileImage; }
@@ -107,11 +108,7 @@ public class LawyerProfile {
     public String getBio() { return bio; }
     public void setBio(String bio) { this.bio = bio; }
 
-    public String getUpiId() { return upiId; }
-    public void setUpiId(String upiId) { this.upiId = upiId; }
 
-    public String getQrImage() { return qrImage; }
-    public void setQrImage(String qrImage) { this.qrImage = qrImage; }
 
     public String getLanguages() { return languages; }
     public void setLanguages(String languages) { this.languages = languages; }

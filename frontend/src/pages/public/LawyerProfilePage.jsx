@@ -1,26 +1,16 @@
-/**
- * NyayaSetu — LawyerProfilePage Component
- * Advocate Profile View & Direct UPI QR Code Payment with UTR Verification Workflow.
- */
-
 import { useState, useEffect } from 'react';
-import { useParams, Link, useNavigate, useLocation } from 'react-router-dom';
-import { useAuth } from '@clerk/clerk-react';
+import { useParams } from 'react-router-dom';
 import { MOCK_LAWYERS } from '@/data/mockLawyers';
-import { ROUTES } from '@/constants/routes';
 import BentoTilt from '@/components/common/BentoTilt';
-import { HiCheckCircle, HiQrcode } from 'react-icons/hi';
+import { HiCheckCircle } from 'react-icons/hi';
 import {
   formatCurrency,
   formatPerMinuteRate,
-  formatConsultationPrice,
-  calculateConsultationCost,
-  parseNumeric,
   formatDuration,
   initials,
 } from '@/utils';
 import apiClient from '@/services/api';
-import YoupiCheckoutModal from '@/components/payment/YoupiCheckoutModal';
+import BookingWizard from '@/components/payment/BookingWizard';
 
 const LawyerAvatar = ({ lawyer }) => (
   <div
@@ -32,73 +22,32 @@ const LawyerAvatar = ({ lawyer }) => (
   </div>
 );
 
-const DURATION_OPTIONS = [
-  { minutes: 15, label: '15 Minutes' },
-  { minutes: 20, label: '20 Minutes (Standard)' },
-  { minutes: 30, label: '30 Minutes' },
-  { minutes: 45, label: '45 Minutes' },
-  { minutes: 60, label: '1 Hour' },
-];
-
 const LawyerProfilePage = () => {
   const { id } = useParams();
-  const navigate = useNavigate();
-  const location = useLocation();
-  const { isSignedIn } = useAuth();
 
-  // Lookup in mock or fallback to first featured advocate
-  const lawyer =
-    MOCK_LAWYERS.find((l) => l.slug === id || l.id === id) ||
-    MOCK_LAWYERS[0];
 
-  // Pricing Model State (defensive parsing)
-  const pricePerMinute = parseNumeric(lawyer?.pricePerMinute, 25);
-  const [selectedDuration, setSelectedDuration] = useState(20);
-  const totalPayable = calculateConsultationCost(pricePerMinute, selectedDuration, 500);
-
-  // UPI Payment State
-  const [showQrModal, setShowQrModal] = useState(false);
-  const [createdConsultationId, setCreatedConsultationId] = useState(null);
-  const [clientIssue, setClientIssue] = useState('');
-  const [bookingStatus, setBookingStatus] = useState(null); // null | 'submitted'
-
-  // Prevent background body scrolling while payment modal is open
+  const featured = MOCK_LAWYERS.find(l => l.slug === id || l.id === id);
+  const slug = featured?.profileSlug || featured?.slug || id;
+  const [profile, setProfile] = useState(null);
+  const [error, setError] = useState('');
   useEffect(() => {
-    if (showQrModal) {
-      document.body.style.overflow = 'hidden';
-    } else {
-      document.body.style.overflow = '';
-    }
-    return () => {
-      document.body.style.overflow = '';
-    };
-  }, [showQrModal]);
+    let active = true;
+    setProfile(null);
+    setBooking(false);
+    setError('');
+    apiClient.get('/lawyers/profiles/' + encodeURIComponent(slug))
+      .then(data => { if (active) setProfile(data); })
+      .catch(() => { if (active) setError('This advocate is unavailable for online booking.'); });
+    return () => { active = false; };
+  }, [slug]);
+  const lawyer = { ...featured, ...profile };
+  const pricePerMinute = profile?.pricePerMinute;
+  const selectedDuration = profile?.minutes;
+  const totalPayable = pricePerMinute * selectedDuration;
 
-  const handleOpenPayment = async () => {
-    // If not signed in → redirect to /sign-in, returning to THIS lawyer page after auth
-    if (!isSignedIn) {
-      navigate(ROUTES.SIGN_IN, { state: { returnTo: location.pathname } });
-      return;
-    }
-
-    try {
-      const consultRes = await apiClient.post('/consultations', {
-        lawyerId: lawyer.databaseId || 1,
-        problem: clientIssue || 'Legal Consultation Request',
-        category: lawyer.specialization || 'General Law',
-        durationMinutes: selectedDuration,
-      });
-      setCreatedConsultationId(consultRes?.id || 1);
-    } catch {
-      setCreatedConsultationId(1);
-    }
-
-    setShowQrModal(true);
-  };
-
-  const handlePaymentSuccess = () => {
-    setBookingStatus('submitted');
-  };
+  const [booking, setBooking] = useState(false);
+  if (!profile || profile.slug !== slug) return <p className="p-32 text-white">{error || 'Loading profile...'}</p>;
+  if (booking) return <BookingWizard key={profile.id} profile={profile} close={() => setBooking(false)} />;
 
   return (
     <div className="min-h-screen bg-ct-void text-ct-ivory pt-28 pb-20">
@@ -121,13 +70,13 @@ const LawyerProfilePage = () => {
                   </div>
 
                   <p className="font-inter text-sm text-ct-gold font-medium mt-1">
-                    {lawyer.specializations ? lawyer.specializations.join(' · ') : lawyer.specialization}
+                    {profile.specialization || (lawyer.specializations ? lawyer.specializations.join(' · ') : lawyer.specialization)}
                   </p>
 
                   <div className="flex flex-wrap items-center gap-4 mt-2 font-inter text-[10px] uppercase tracking-wider text-ct-muted">
                     <span>📍 {lawyer.location || lawyer.district || 'India'}</span>
                     <span>⚖️ {lawyer.experience} Years Experience</span>
-                    <span>🗣️ {lawyer.languages ? lawyer.languages.join(', ') : 'Hindi, English'}</span>
+                    <span>🗣️ {lawyer.languages || 'Languages not listed'}</span>
                   </div>
                 </div>
               </div>
@@ -173,7 +122,7 @@ const LawyerProfilePage = () => {
                 Primary Practice Areas
               </h2>
               <div className="flex flex-wrap gap-2.5">
-                {(lawyer.specializations || [lawyer.specialization]).map((spec, i) => (
+                {(profile.specialization ? [profile.specialization] : lawyer.specializations || []).map((spec, i) => (
                   <span
                     key={i}
                     className="rounded-xl border border-ct-gold/30 bg-ct-gold/10 px-4 py-2 font-inter text-xs text-ct-gold font-medium"
@@ -192,45 +141,10 @@ const LawyerProfilePage = () => {
                 Book Video Consultation
               </h3>
               <p className="font-inter text-xs text-ct-muted mb-6">
-                Choose session duration & pay directly to Advocate's verified UPI QR.
+                Review your details and fee before paying with Razorpay.
               </p>
 
-              {/* Duration Selector */}
-              <div className="mb-5">
-                <label className="font-inter text-[10px] uppercase tracking-widest text-ct-gold font-bold block mb-2">
-                  Select Consultation Duration
-                </label>
-                <div className="grid grid-cols-1 gap-2">
-                  {DURATION_OPTIONS.map((opt) => (
-                    <button
-                      key={opt.minutes}
-                      onClick={() => setSelectedDuration(opt.minutes)}
-                      className={`flex justify-between items-center px-4 py-2.5 rounded-xl border text-xs font-inter transition-all ${selectedDuration === opt.minutes
-                          ? 'border-ct-gold bg-ct-gold/20 text-ct-gold font-bold shadow-gold-glow'
-                          : 'border-ct-gold/20 bg-ct-card/50 text-ct-ivory/80 hover:border-ct-gold/50'
-                        }`}
-                    >
-                      <span>{opt.label}</span>
-                      <span className="font-bold">{formatConsultationPrice(pricePerMinute, opt.minutes)}</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Issue Description */}
-              <div className="mb-5">
-                <label className="font-inter text-[10px] uppercase tracking-widest text-ct-gold font-bold block mb-1">
-                  Brief Legal Problem (Optional)
-                </label>
-                <textarea
-                  value={clientIssue}
-                  onChange={(e) => setClientIssue(e.target.value)}
-                  placeholder="Describe your legal matter in 2-3 sentences..."
-                  className="w-full rounded-xl border border-ct-gold/30 bg-ct-void p-3 font-inter text-xs text-ct-ivory focus:border-ct-gold focus:outline-none"
-                  rows={3}
-                />
-              </div>
-
+              <p className="text-ct-gold">{error}</p>
               {/* Pricing Breakdown Card */}
               <div className="rounded-xl border border-ct-gold/20 bg-ct-void/60 p-4 mb-6 space-y-2">
                 <div className="flex justify-between text-xs font-inter text-ct-muted">
@@ -252,29 +166,12 @@ const LawyerProfilePage = () => {
               </div>
 
               {/* Booking Action / Status */}
-              {bookingStatus === 'submitted' ? (
-                <div className="rounded-xl border border-emerald-400/40 bg-emerald-400/10 p-5 text-center">
-                  <HiCheckCircle className="mx-auto text-emerald-400 mb-2" size={36} />
-                  <p className="font-inter text-xs font-bold uppercase text-emerald-400">Payment UTR Submitted!</p>
-                  <p className="font-inter text-xs text-ct-ivory/90 mt-1 leading-relaxed">
-                    Advocate {lawyer.name} is verifying your UTR payment. Once confirmed, you will receive the Google Meet consultation link in your Dashboard!
-                  </p>
-                  <Link
-                    to={ROUTES.DASHBOARD}
-                    className="inline-block mt-4 rounded-xl bg-ct-gold px-5 py-2 font-inter text-[10px] uppercase tracking-widest text-ct-void font-bold"
-                  >
-                    Go to Citizen Dashboard →
-                  </Link>
-                </div>
-              ) : (
-                <button
-                  onClick={handleOpenPayment}
+              <button
+                  disabled={booking || !profile.available || !profile.accepting} onClick={() => setBooking(true)}
                   className="w-full flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#FE7F2D] to-[#E86B1A] py-3.5 font-inter text-xs font-bold uppercase tracking-widest text-black shadow-gold-glow hover:scale-105 transition-all"
                 >
-                  <HiQrcode size={18} />
-                  <span>Pay {formatCurrency(totalPayable)} via QR & Book</span>
-                </button>
-              )}
+                  <span>Book Consultation</span>
+              </button>
 
             </div>
           </div>
@@ -282,18 +179,6 @@ const LawyerProfilePage = () => {
         </div>
 
       </div>
-
-      {/* ─── YOUPI PG V2 SOVEREIGN UPI CHECKOUT MODAL ────────────────────── */}
-      <YoupiCheckoutModal
-        isOpen={showQrModal}
-        onClose={() => setShowQrModal(false)}
-        consultationId={createdConsultationId || 1}
-        lawyer={lawyer}
-        amount={totalPayable}
-        durationMinutes={selectedDuration}
-        clientIssue={clientIssue}
-        onSuccess={handlePaymentSuccess}
-      />
 
     </div>
   );

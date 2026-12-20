@@ -41,28 +41,13 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> auth
                 // Admin role protected endpoints (Must be declared before broader permitAll/authenticated matchers)
                 .requestMatchers(HttpMethod.POST, "/api/v1/lawyers/**").hasRole("ADMIN")
-                .requestMatchers("/api/v1/payments/youpi/simulate-success/**").hasRole("ADMIN")
                 .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
 
-                // Public endpoints
-                .requestMatchers(HttpMethod.GET, "/api/v1/lawyers/**").permitAll()
-                .requestMatchers(HttpMethod.GET, "/api/v1/categories/**").permitAll()
-                .requestMatchers(HttpMethod.GET, "/api/v1/legal-guides/**").permitAll()
-                .requestMatchers(HttpMethod.POST, "/api/v1/ai/chat").permitAll()
-                .requestMatchers("/api/v1/payments/youpi/webhook", "/api/v1/payments/youpi/status/**").permitAll()
-                .requestMatchers("/h2-console/**", "/error", "/favicon.ico").permitAll()
+                // The payment gateway authenticates with its signature instead of a Clerk token.
+                .requestMatchers(HttpMethod.POST, "/api/v1/email/resend/webhook").permitAll()
+                .requestMatchers("/api/v1/payments/razorpay/webhook").permitAll()
+                .requestMatchers("/error", "/favicon.ico").permitAll()
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
-
-                // Authenticated heavy AI endpoints
-                .requestMatchers(HttpMethod.POST, "/api/v1/ai/analyze-document", "/api/v1/ai/generate-draft", "/api/v1/ai/roadmap").authenticated()
-
-                // Authenticated user endpoints
-                .requestMatchers("/api/v1/me/**").authenticated()
-                .requestMatchers(HttpMethod.POST, "/api/v1/consultations/**").authenticated()
-                .requestMatchers(HttpMethod.GET, "/api/v1/me/consultations/**").authenticated()
-                .requestMatchers("/api/v1/payments/**").authenticated()
-                .requestMatchers("/api/v1/cases/**").authenticated()
-                .requestMatchers("/api/v1/ai/**").authenticated()
 
                 // Lawyer role protected endpoints
                 .requestMatchers("/api/v1/lawyer/**").hasRole("LAWYER")

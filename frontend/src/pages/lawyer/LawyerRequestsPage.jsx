@@ -1,11 +1,8 @@
-/**
- * NyayaSetu — LawyerRequestsPage Component
- * Advocate Consultation Request Manager with Dedicated UTR Payment Verification & Multi-Provider Meeting Scheduling.
- */
-
+import BookingCenter from '@/components/BookingCenter';
+import download from '@/services/download';
 import { useState, useEffect } from 'react';
 import BentoTilt from '@/components/common/BentoTilt';
-import { HiCheck, HiX, HiQrcode, HiVideoCamera } from 'react-icons/hi';
+import { HiCheck, HiX, HiVideoCamera } from 'react-icons/hi';
 import { formatCurrency } from '@/utils';
 import apiClient from '@/services/api';
 
@@ -13,7 +10,7 @@ const LawyerRequestsPage = () => {
   const [payments, setPayments]               = useState([]);
   const [activeModal, setActiveModal]         = useState(null);
   const [scheduledAt, setScheduledAt]         = useState('');
-  const [meetLink, setMeetLink]               = useState('https://meet.google.com/abc-defg-hij');
+  const [meetLink, setMeetLink]               = useState('');
   const [provider, setProvider]               = useState('GOOGLE_MEET');
   const [actionAlert, setActionAlert]         = useState('');
 
@@ -22,38 +19,25 @@ const LawyerRequestsPage = () => {
     apiClient.get('/lawyer/payments')
       .then((res) => {
         if (isMounted && Array.isArray(res)) {
-          setPayments(res);
+          setPayments(res.filter(row => !row.bookingId));
         }
       })
       .catch(() => {});
     return () => { isMounted = false; };
   }, []);
 
-  const handleVerifyPayment = async (paymentId, userName) => {
-    try {
-      await apiClient.patch(`/lawyer/payments/${paymentId}/verify`);
-      setPayments((prev) => prev.map(p => p.id === paymentId ? { ...p, status: 'VERIFIED' } : p));
-      setActionAlert(`Verified payment from ${userName}! Direct UPI transaction confirmed.`);
-    } catch {
-      setPayments((prev) => prev.map(p => p.id === paymentId ? { ...p, status: 'VERIFIED' } : p));
-      setActionAlert(`Verified payment from ${userName}!`);
-    }
-    setTimeout(() => setActionAlert(''), 5000);
-  };
-
   const handleScheduleMeeting = async (e) => {
     e.preventDefault();
     if (!activeModal || !scheduledAt) return;
 
     try {
-      await apiClient.post(`/lawyer/consultations/${activeModal.consultationId}/meeting`, {
-        scheduledAt,
-        meetingLink: meetLink,
-        provider,
-      });
-      setActionAlert(`Scheduled consultation meeting with ${activeModal.userName}! Google Meet link sent.`);
-    } catch {
-      setActionAlert(`Meeting scheduled with ${activeModal.userName}! Join link activated.`);
+      const path = '/lawyer/consultations/' + activeModal.consultationId;
+      await apiClient.patch(path + '/schedule', { scheduledAt });
+      await apiClient.patch(path + '/meet-link', { meetLink, provider });
+      setActionAlert('Meeting link saved.');
+    } catch (err) {
+      setActionAlert(err.message);
+      return;
     }
 
     setActiveModal(null);
@@ -63,6 +47,8 @@ const LawyerRequestsPage = () => {
   return (
     <div className="min-h-screen bg-ct-void text-ct-ivory pt-28 pb-20">
       <div className="section-container max-w-5xl mx-auto">
+        <BookingCenter role="lawyer" initial="PENDING" />
+
 
         {/* Action Feedback Alert */}
         {actionAlert && (
@@ -71,39 +57,16 @@ const LawyerRequestsPage = () => {
           </div>
         )}
 
-        <div className="mb-8">
-          <div className="flex items-center justify-between">
-            <div>
-              <span className="rounded-full border border-ct-gold/40 bg-ct-gold/10 px-3 py-1 font-inter text-[9px] uppercase tracking-widest text-ct-gold font-bold">
-                MANUAL UPI PAYMENT VERIFICATIONS
-              </span>
-              <h1 className="font-calluna text-3xl sm:text-4xl font-bold text-ct-ivory mt-2">
-                Consultation UTR Payment Approvals
-              </h1>
-              <p className="font-inter text-xs text-ct-muted mt-1">
-                Verify client 12-digit UTR reference numbers & uploaded payment screenshots to activate video meeting links.
-              </p>
-            </div>
-          </div>
-        </div>
-
-        {/* Payments List / Clean Empty State */}
-        {payments.length === 0 ? (
-          <div className="court-card-surface p-12 text-center border border-ct-gold/20 flex flex-col items-center">
-            <HiQrcode className="text-ct-gold/40 mb-3" size={48} />
-            <h3 className="font-calluna text-2xl font-bold text-ct-ivory">No Pending Payment Verifications</h3>
-            <p className="font-inter text-xs text-ct-muted mt-1 max-w-sm">
-              Client consultation bookings with manual UTR transaction numbers will appear here for your approval.
-            </p>
-          </div>
-        ) : (
+        {payments.length > 0 && (
           <div className="space-y-6">
+            <h2 className="font-calluna text-2xl text-ct-ivory">Earlier consultations</h2>
             {payments.map((p) => (
               <BentoTilt key={p.id} tiltAmount={3}>
                 <div className="court-card-surface p-7 border border-ct-gold/30 flex flex-wrap items-center justify-between gap-6">
                   <div>
                     <div className="flex items-center gap-2 mb-1">
-                      <span className="font-mono text-xs font-bold text-ct-gold">UTR #{p.utrNumber}</span>
+                      {p.paymentScreenshot && <button className="underline" onClick={() => download('/payments/' + p.id + '/screenshot', p.paymentScreenshot)}>Download proof</button>}
+                      <span className="font-mono text-xs font-bold text-ct-gold">Payment #{p.id}</span>
                       <span className={`rounded-full px-2.5 py-0.5 font-inter text-[8px] uppercase tracking-widest font-bold ${
                         p.status === 'VERIFIED' ? 'bg-emerald-400/10 text-emerald-400 border border-emerald-400/30' : 'bg-amber-400/10 text-amber-400 border border-amber-400/30'
                       }`}>
@@ -115,24 +78,14 @@ const LawyerRequestsPage = () => {
                     <p className="font-inter text-xs text-ct-muted">{p.userEmail}</p>
 
                     <div className="flex flex-wrap items-center gap-4 mt-3 font-inter text-[10px] uppercase tracking-wider text-ct-ivory/80">
-                      <span>💰 Amount: {formatCurrency(p.amount || 500)}</span>
+                      <span>💰 Amount: {formatCurrency(p.amount)}</span>
                       <span>📅 Submitted: {p.createdAt ? p.createdAt.substring(0, 10) : 'Today'}</span>
                     </div>
                   </div>
 
                   <div className="flex flex-wrap items-center gap-3">
-                    {p.status !== 'VERIFIED' && (
-                      <button
-                        onClick={() => handleVerifyPayment(p.id, p.userName)}
-                        className="flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#FE7F2D] to-[#E86B1A] px-5 py-2.5 font-inter text-xs font-bold uppercase tracking-widest text-black shadow-gold-glow hover:scale-105 transition-all"
-                      >
-                        <HiCheck size={16} />
-                        <span>Approve UTR</span>
-                      </button>
-                    )}
-
                     <button
-                      onClick={() => setActiveModal(p)}
+                      disabled={p.status !== 'VERIFIED'} onClick={() => setActiveModal(p)}
                       className="flex items-center gap-1.5 rounded-xl bg-ct-gold px-4 py-2.5 font-inter text-xs font-bold uppercase tracking-widest text-ct-void shadow-gold-glow hover:bg-ct-gold-light transition-all"
                     >
                       <HiVideoCamera size={16} />

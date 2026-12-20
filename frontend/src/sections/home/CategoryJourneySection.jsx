@@ -190,7 +190,7 @@ const CategoryJourneySection = () => {
             </h2>
 
             <p className="mt-1.5 font-inter text-xs sm:text-sm text-light-gray/70 leading-relaxed max-w-xl">
-              Everyday legal situations in India with clear statutory remedies across 9 core domains.
+              Explore common legal problems in India.
             </p>
           </div>
 
@@ -204,7 +204,7 @@ const CategoryJourneySection = () => {
                 / {String(totalCards).padStart(2, '0')}
               </span>
               <span className="ml-2 px-3 py-1 rounded-full bg-deep-blue/40 border border-deep-blue/80 text-[11px] font-inter text-light-gray font-semibold shadow-sm">
-                {currentCategory?.title}
+                {currentCategory?.problemTitle}
               </span>
             </div>
 
@@ -306,7 +306,7 @@ const CategoryJourneySection = () => {
           </h2>
 
           <p className="mt-1 font-inter text-xs text-light-gray/70 leading-relaxed">
-            Everyday legal situations in India with clear statutory remedies across 9 domains.
+            Explore common legal problems in India.
           </p>
 
           {/* Mobile Current Counter & Arrow Controls */}
@@ -319,7 +319,7 @@ const CategoryJourneySection = () => {
                 / {String(totalCards).padStart(2, '0')}
               </span>
               <span className="ml-1.5 px-2.5 py-0.5 rounded-full bg-deep-blue/40 border border-deep-blue/80 text-[10px] font-inter text-light-gray font-semibold">
-                {ALL_CATEGORIES[mobileIndex - 1]?.title}
+                {ALL_CATEGORIES[mobileIndex - 1]?.problemTitle}
               </span>
             </div>
 

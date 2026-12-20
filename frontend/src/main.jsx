@@ -14,6 +14,7 @@ import './animations/gsap-config.js';
 
 import './index.css';
 import App from './App.jsx';
+import { ROUTES } from './constants/routes';
 
 const PUBLISHABLE_KEY = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY;
 
@@ -35,7 +36,9 @@ createRoot(document.getElementById('root')).render(
   <StrictMode>
     <ClerkProvider
       publishableKey={PUBLISHABLE_KEY}
-      afterSignOutUrl="/"
+      signInForceRedirectUrl={ROUTES.HOME}
+      signUpForceRedirectUrl={ROUTES.HOME}
+      afterSignOutUrl={ROUTES.HOME}
       appearance={{
         variables: {
           colorBackground:   '#233D4D',

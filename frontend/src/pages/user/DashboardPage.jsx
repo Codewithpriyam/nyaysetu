@@ -1,11 +1,11 @@
+import BookingCenter from '@/components/BookingCenter';
 /**
  * NyayaSetu — User DashboardPage Component
  * Comprehensive Citizen Legal Dashboard connected strictly to Spring Boot APIs.
  */
 
 import { useState, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { useUser } from '@clerk/clerk-react';
+import { Link } from 'react-router-dom';
 import { ROUTES } from '@/constants/routes';
 import apiClient from '@/services/api';
 import {
@@ -18,42 +18,25 @@ import { MdOutlineGavel, MdOutlineSmartToy } from 'react-icons/md';
 import { formatCurrency, formatDuration } from '@/utils';
 
 const DashboardPage = () => {
-  const navigate                          = useNavigate();
-  const { user: clerkUser }               = useUser();
   const [aiPrompt, setAiPrompt]           = useState('');
   const [aiResponse, setAiResponse]       = useState('');
   const [isAiLoading, setIsAiLoading]     = useState(false);
-  const [consultations, setConsultations] = useState([]);
+  const [earlier, setEarlier] = useState([]);
+  const [bookings, setBookings] = useState([]);
+  const [legacyPaid, setLegacyPaid] = useState(0);
+  const consultations = [...bookings.map(b => ({
+    id:b.id, lawyerName:b.advocate, status:b.status, durationMinutes:b.minutes,
+    totalAmount:b.amount/100, meetLink:b.meeting,
+  })), ...earlier];
   const [userCases, setUserCases]         = useState([]);
   const [userProfile, setUserProfile]     = useState(null);
 
   useEffect(() => {
     let isMounted = true;
-    const email = clerkUser?.primaryEmailAddress?.emailAddress;
-    const name = clerkUser?.fullName;
-
-    // Client-side fallback checks for admin and lawyer emails
-    if (email && email.toLowerCase().includes('priyamsingh504')) {
-      navigate(ROUTES.ADMIN_DASHBOARD, { replace: true });
-      return;
-    }
-
-    if (email && (
-      email.toLowerCase().includes('shruti') ||
-      email.toLowerCase().includes('prince') ||
-      email.toLowerCase().includes('singhshruti11122002')
-    )) {
-      navigate(ROUTES.LAWYER_DASHBOARD, { replace: true });
-      return;
-    }
-
-    // Check user role to ensure non-USER roles navigate to their designated portal
-    apiClient.get('/me', { params: { email, name } })
+    apiClient.get('/me')
       .then((res) => {
         if (isMounted && res) {
           setUserProfile(res);
-          if (res.role === 'LAWYER') navigate(ROUTES.LAWYER_DASHBOARD, { replace: true });
-          if (res.role === 'ADMIN') navigate(ROUTES.ADMIN_DASHBOARD, { replace: true });
         }
       })
       .catch(() => {});
@@ -62,10 +45,14 @@ const DashboardPage = () => {
     apiClient.get('/me/consultations')
       .then((res) => {
         if (isMounted && Array.isArray(res)) {
-          setConsultations(res);
+          setEarlier(res.filter(row => !row.bookingId));
         }
       })
       .catch(() => {});
+
+    apiClient.get('/me/payments').then(rows => {
+      if (isMounted) setLegacyPaid(rows.filter(p => !p.bookingId && p.status === 'VERIFIED').length);
+    }).catch(() => {});
 
     // Fetch user legal cases
     apiClient.get('/me/cases')
@@ -90,8 +77,8 @@ const DashboardPage = () => {
     try {
       const res = await apiClient.post('/ai/chat', { prompt: aiPrompt });
       setAiResponse(res?.response || 'Analysis completed.');
-    } catch {
-      setAiResponse('### 🏛️ NyayaSetu AI Guidance\n\n**Category Match:** Consumer & Civil Rights (88% Confidence)\n\n**Statutory Rights:** Under Consumer Protection Act 2019 Section 35, service deficiency or non-refund permits filing online before District Consumer Disputes Redressal Commission.\n\n⚖️ *Disclaimer: Informational guidance based on Indian law. Consult a qualified advocate for legal advice.*');
+    } catch (err) {
+      setAiResponse(err.message || 'The AI service is unavailable. Please try again.');
     } finally {
       setIsAiLoading(false);
     }
@@ -100,6 +87,8 @@ const DashboardPage = () => {
   return (
     <div className="min-h-screen bg-ct-void text-ct-ivory pt-28 pb-20">
       <div className="section-container max-w-6xl mx-auto">
+        <BookingCenter role="user" onRows={setBookings} />
+
 
         {/* Dashboard Header Banner */}
         <div className="court-card-surface p-8 sm:p-10 border border-ct-gold/40 shadow-court-hover mb-10">
@@ -114,6 +103,7 @@ const DashboardPage = () => {
                 </span>
               </div>
 
+              <Link to="/transactions" className="text-ct-gold underline">Transaction history</Link>
               <h1 className="font-calluna text-3xl sm:text-4xl font-bold text-ct-ivory">
                 Welcome, <span className="text-ct-gold">{userProfile?.fullName || 'Citizen User'}</span>
               </h1>
@@ -146,12 +136,12 @@ const DashboardPage = () => {
             <div className="rounded-xl border border-ct-gold/15 bg-ct-deep p-4 text-center">
               <span className="font-inter text-[9px] uppercase tracking-widest text-ct-muted block">Verified Payments</span>
               <span className="font-zentry text-3xl font-black text-ct-ivory mt-1 block">
-                {consultations.filter(c => c.paymentStatus === 'VERIFIED').length}
+                {legacyPaid + bookings.filter(b => !b.refund).length}
               </span>
             </div>
             <div className="rounded-xl border border-ct-gold/15 bg-ct-deep p-4 text-center">
-              <span className="font-inter text-[9px] uppercase tracking-widest text-ct-muted block">Vault Documents</span>
-              <span className="font-zentry text-3xl font-black text-ct-gold mt-1 block">0 Files</span>
+              <span className="font-inter text-[9px] uppercase tracking-widest text-ct-muted block">Consultation Documents</span>
+              <span className="font-zentry text-3xl font-black text-ct-gold mt-1 block">{bookings.reduce((sum,b) => sum + Object.keys(b.files).length, 0)} Files</span>
             </div>
           </div>
         </div>
@@ -166,8 +156,8 @@ const DashboardPage = () => {
                 <HiVideoCamera className="text-ct-gold" size={24} />
                 <span>Consultation Bookings</span>
               </h2>
-              <Link to={ROUTES.LAWYERS} className="font-inter text-xs uppercase tracking-widest text-ct-gold hover:underline">
-                Find Advocate →
+              <Link to={ROUTES.CONSULTATIONS} className="font-inter text-xs uppercase tracking-widest text-ct-gold hover:underline">
+                View bookings
               </Link>
             </div>
 
@@ -192,15 +182,15 @@ const DashboardPage = () => {
                     <div className="flex items-center justify-between mb-2">
                       <h4 className="font-calluna text-xl font-bold text-ct-ivory">{con.lawyerName || 'Advocate Consultation'}</h4>
                       <span className={`rounded-full px-2.5 py-0.5 font-inter text-[8px] uppercase tracking-widest font-bold ${
-                        con.status === 'MEETING_READY' ? 'bg-emerald-400/10 text-emerald-400 border border-emerald-400/30' : 'bg-sky-400/10 text-sky-400 border border-sky-400/30'
+                        ['READY','SCHEDULED'].includes(con.status) ? 'bg-emerald-400/10 text-emerald-400 border border-emerald-400/30' : 'bg-sky-400/10 text-sky-400 border border-sky-400/30'
                       }`}>
                         {con.status || 'PENDING'}
                       </span>
                     </div>
-                    <p className="font-inter text-xs text-ct-muted">⏱️ Duration: {formatDuration(con.durationMinutes)} · Total Fee: {formatCurrency(con.totalAmount ?? con.price ?? 500)}</p>
-                    {con.meetingLink && (
+                    <p className="font-inter text-xs text-ct-muted">⏱️ Duration: {formatDuration(con.durationMinutes)} · Total Fee: {formatCurrency(con.totalAmount ?? con.price)}</p>
+                    {['READY','SCHEDULED'].includes(con.status) && con.meetLink?.startsWith('https://') && (
                       <a
-                        href={con.meetingLink}
+                        href={con.meetLink}
                         target="_blank"
                         rel="noreferrer"
                         className="mt-3 inline-flex items-center gap-2 rounded-xl bg-emerald-400 px-4 py-2 font-inter text-xs font-bold uppercase text-ct-void shadow-gold-glow"

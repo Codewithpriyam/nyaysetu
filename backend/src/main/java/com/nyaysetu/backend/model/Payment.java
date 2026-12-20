@@ -16,6 +16,14 @@ public class Payment {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Version
+    private long revision;
+
+    @Column(name = "published_revision", nullable = false)
+    private long publishedRevision = -1;
+
+    public long getRevision() { return revision; }
+
     @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "consultation_id", nullable = false)
     private Consultation consultation;
@@ -23,7 +31,7 @@ public class Payment {
     @Column(nullable = false)
     private Double amount;
 
-    private String paymentMethod = "YOUPI_UPI"; // YOUPI_UPI, UPI, CASH
+    private String paymentMethod = "RAZORPAY";
 
     @Column(length = 100)
     private String utrNumber;
@@ -34,7 +42,7 @@ public class Payment {
     @Column(nullable = false)
     private String status = "PENDING"; // PENDING, VERIFIED, REJECTED, PROCESSING
 
-    // YouPI PG V2 Gateway Integration Fields
+    // Gateway references
     @Column(length = 100)
     private String gatewaySessionId;
 
@@ -53,9 +61,9 @@ public class Payment {
     @Column(length = 100)
     private String customerEmail;
 
-    // Method B: Central Admin Bank Account Receiving & Split Payout Fields
+    // Settlement and historical payment fields
     @Column(length = 255)
-    private String receivingVpa = "8873932040@ptsbi";
+    private String receivingVpa;
 
     private Double platformFee = 0.0;     // e.g. 10% Platform share retained by Admin
 

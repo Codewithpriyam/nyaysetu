@@ -2,7 +2,6 @@
  * NyayaSetu — Mock Lawyers Data
  * Featured Advocates: Adv. Shruti Kirty & Adv. Prince Kumar
  * Flat Fee: ₹500 per session across all advocates.
- * Includes QR code image paths and UPI IDs for direct payments.
  */
 
 export const MOCK_LAWYERS = [
@@ -10,6 +9,7 @@ export const MOCK_LAWYERS = [
     id: 'lw-001',
     name: 'Adv. Shruti Kirty',
     slug: 'shruti-kirty',
+    profileSlug: 'shruti',
     avatar: null,
     initials: 'SK',
     specializations: ['High Court Writs', 'Civil & Commercial Law'],
@@ -22,8 +22,6 @@ export const MOCK_LAWYERS = [
     ratePerSession: 500,
     pricePerMinute: 25,
     ratePerMinute: 25,
-    upiId: 'shrutikirty@upi',
-    qrCodeImage: '/img/qrcodes/shruti_kirty_qr.png',
     consultationModes: ['Video Call', 'Phone', 'Chat'],
     available: true,
     verified: true,
@@ -46,8 +44,6 @@ export const MOCK_LAWYERS = [
     ratePerSession: 500,
     pricePerMinute: 25,
     ratePerMinute: 25,
-    upiId: 'princekumar@upi',
-    qrCodeImage: '/img/qrcodes/prince_kumar_qr.png',
     consultationModes: ['Video Call', 'In-Person'],
     available: true,
     verified: true,

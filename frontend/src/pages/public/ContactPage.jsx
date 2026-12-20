@@ -2,16 +2,16 @@
  * NyayaSetu — Contact Us Page
  */
 
-import { useState } from 'react';
 import { HiMail, HiPhone, HiLocationMarker } from 'react-icons/hi';
 
-const ContactPage = () => {
-  const [submitted, setSubmitted] = useState(false);
+const supportEmail = 'support@nyaysetu.in';
 
-  const handleSubmit = (e) => {
-    e.preventDefault();
-    setSubmitted(true);
-    setTimeout(() => setSubmitted(false), 5000);
+const ContactPage = () => {
+  const handleSubmit = (event) => {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const body = [form.get('message'), '', form.get('name'), form.get('email')].join('\n');
+    window.location.href = 'mailto:' + supportEmail + '?subject=NyayaSetu%20support&body=' + encodeURIComponent(body);
   };
 
   return (
@@ -29,11 +29,6 @@ const ContactPage = () => {
           </p>
         </div>
 
-        {submitted && (
-          <div className="mb-6 rounded-2xl border border-emerald-400/40 bg-emerald-400/10 p-4 text-center text-xs font-bold text-emerald-400">
-            Thank you! Your message has been sent. Our support team will get back to you within 24 hours.
-          </div>
-        )}
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
           <div className="court-card-surface p-8 border border-ct-gold/30">
@@ -41,7 +36,7 @@ const ContactPage = () => {
             <div className="space-y-4 font-inter text-xs text-ct-ivory/80">
               <div className="flex items-center gap-3">
                 <HiMail className="text-ct-gold" size={20} />
-                <span>support@nyaysetu.in</span>
+                <span>{supportEmail}</span>
               </div>
               <div className="flex items-center gap-3">
                 <HiPhone className="text-ct-gold" size={20} />
@@ -57,18 +52,20 @@ const ContactPage = () => {
           <form onSubmit={handleSubmit} className="court-card-surface p-8 border border-ct-gold/30 space-y-4">
             <h3 className="font-calluna text-2xl font-bold text-ct-ivory mb-4">Send Us a Message</h3>
             <input
+              name="name"
               type="text"
               required
               placeholder="Your Full Name"
               className="w-full rounded-xl border border-ct-gold/30 bg-ct-void px-4 py-2.5 font-inter text-xs text-ct-ivory focus:border-ct-gold focus:outline-none"
             />
             <input
+              name="email"
               type="email"
               required
               placeholder="Your Email Address"
               className="w-full rounded-xl border border-ct-gold/30 bg-ct-void px-4 py-2.5 font-inter text-xs text-ct-ivory focus:border-ct-gold focus:outline-none"
             />
-            <textarea
+            <textarea name="message"
               required
               placeholder="How can we assist you?"
               className="w-full rounded-xl border border-ct-gold/30 bg-ct-void p-3 font-inter text-xs text-ct-ivory focus:border-ct-gold focus:outline-none"
@@ -78,7 +75,7 @@ const ContactPage = () => {
               type="submit"
               className="w-full rounded-xl bg-ct-gold py-3 font-inter text-xs font-bold uppercase tracking-widest text-ct-void shadow-gold-glow hover:bg-ct-gold-light"
             >
-              Send Message
+              Open email draft
             </button>
           </form>
         </div>

@@ -53,7 +53,7 @@ const AboutPage = () => {
             </div>
 
             <p className="font-inter text-xs sm:text-sm text-ct-ivory/80 leading-relaxed mb-6">
-              NyayaSetu (न्यायसेतु — "Bridge to Justice") was built to transform legal access across Tier-1, Tier-2, and rural India. By combining 25,400+ verified Bar Council advocate records, per-minute direct UPI consultation payments, automated case timeline tracking, and Groq Llama-3 AI legal copilot guidance, NyayaSetu ensures that every citizen understands their statutory rights.
+              NyayaSetu (न्यायसेतु — "Bridge to Justice") was built to transform legal access across Tier-1, Tier-2, and rural India. By combining 25,400+ verified Bar Council advocate records, Razorpay test checkout for consultations, automated case timeline tracking, and Groq Llama-3 AI legal copilot guidance, NyayaSetu ensures that every citizen understands their statutory rights.
             </p>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-6 border-t border-ct-gold/15">

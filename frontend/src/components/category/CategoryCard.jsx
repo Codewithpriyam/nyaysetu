@@ -17,7 +17,7 @@ import BentoTilt from '@/components/common/BentoTilt';
 
 const CategoryCard = ({ category, index = 0, isActive = false, className = '' }) => {
   const detailUrl = buildRoute(ROUTES.CATEGORY, { slug: category.slug || category.id });
-  const categoryTitle = category.title || category.label || 'Legal Guidance';
+  const categoryTitle = category.problemTitle || category.title || category.label || 'Legal Guidance';
   const displayIndex = String(index + 1).padStart(2, '0');
   const setNumber = Math.floor(index / 3) + 1;
 
@@ -75,14 +75,12 @@ const CategoryCard = ({ category, index = 0, isActive = false, className = '' })
               {categoryTitle}
             </h3>
 
-            <p className="mt-2 font-inter text-xs sm:text-sm text-light-gray/70 leading-relaxed line-clamp-2">
-              {category.description}
-            </p>
+
 
             {/* Everyday Situation Preview Pills */}
             {category.examples && category.examples.length > 0 && (
               <div className="mt-3.5 space-y-1.5">
-                {category.examples.slice(0, 2).map((ex, i) => (
+                {category.examples.map((ex, i) => (
                   <div
                     key={i}
                     className="flex items-center gap-2 rounded-lg bg-deep-blue/30 border border-deep-blue/60 px-2.5 py-1 text-[11px] text-light-gray/80 truncate font-inter"

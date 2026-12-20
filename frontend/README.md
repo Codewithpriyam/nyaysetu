@@ -7,7 +7,7 @@ React 19 + Vite client application for the NyayaSetu legal intelligence and cons
 - **Animations**: GSAP 3 word cascade animations, smooth scroll interactions via Lenis, and reduced-motion accessibility.
 - **Search & Roster**: Over 25,000 real advocate records searchable across 28 Indian States and Districts with OpenStreetMap integration.
 - **AI Legal Assistant**: Conversational statutory legal guidance powered by Groq Llama-3 70B with citation tracking.
-- **Payment Modal**: YouPI PG sovereign UPI payment modal with dynamic vector QR generation and bank observer reconciliation.
+- **Consultation checkout** uses Razorpay test mode with backend-created orders and server-side payment verification.
 
 ## Scripts
 - `npm run dev`: Start Vite development server

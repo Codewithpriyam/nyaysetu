@@ -25,6 +25,12 @@ public class User {
     @Column(nullable = false)
     private Role role = Role.USER;
 
+    @Column(name = "manually_linked", nullable = false)
+    private boolean manuallyLinked;
+
+    public boolean isManuallyLinked() { return manuallyLinked; }
+    public void setManuallyLinked(boolean value) { manuallyLinked = value; }
+
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 

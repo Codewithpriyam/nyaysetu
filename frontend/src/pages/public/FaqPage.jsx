@@ -5,11 +5,11 @@
 const FAQ_ITEMS = [
   {
     q: 'What is NyayaSetu?',
-    a: 'NyayaSetu is an Indian LegalTech platform connecting citizens directly with verified Bar Council advocates, providing stage-by-stage case tracking, manual UPI payments with zero markup, and AI legal copilot guidance.'
+    a: 'NyayaSetu is an Indian LegalTech platform connecting citizens directly with verified Bar Council advocates, providing stage-by-stage case tracking, Razorpay test checkout, and AI legal copilot guidance.'
   },
   {
-    q: 'How does manual UPI payment verification work?',
-    a: 'Citizens scan the selected advocate\'s specific QR code image and pay directly. After submitting the 12-digit UTR number, the advocate manually approves the payment, activating the video call link.'
+    q: 'How does Razorpay test checkout work?',
+    a: 'Review the fee and complete Razorpay test checkout. Once NyayaSetu verifies the test payment, your request goes to the selected advocate. No real money is transferred.',
   },
   {
     q: 'Is the AI Copilot legal advice binding?',

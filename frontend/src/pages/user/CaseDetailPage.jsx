@@ -1,3 +1,4 @@
+import download from '@/services/download';
 /**
  * NyayaSetu — CaseDetailPage Component
  * Detailed Stage-by-Stage Case Progression Timeline, Hearings Schedule, & Document Vault.
@@ -31,9 +32,39 @@ const CaseDetailPage = () => {
   const [caseData, setCaseData]   = useState(null);
   const [hearings, setHearings]   = useState([]);
   const [documents, setDocuments] = useState([]);
+  const [answer, setAnswer] = useState('');
+  const [uploadError, setUploadError] = useState('');
+  async function upload(event) {
+    const input = event.target;
+    if (!input.files.length) return;
+    const data = new FormData();
+    data.append('file', input.files[0]);
+    setUploadError('');
+    try {
+      const result = await apiClient.post('/cases/' + id + '/documents', data, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      });
+      setDocuments(current => [result, ...current]);
+    } catch (err) { setUploadError(err.message); }
+    input.value = '';
+  }
+  async function ask(event) {
+    event.preventDefault();
+    const query = new FormData(event.currentTarget).get('query');
+    setAnswer('Checking case details...');
+    try {
+      const data = await apiClient.post('/ai/case-context', { caseId: String(id), query });
+      setAnswer(data.response);
+    } catch (err) { setAnswer(err.message); }
+  }
   const [loading, setLoading]     = useState(true);
 
   useEffect(() => {
+    setCaseData(null);
+    setDocuments([]);
+    setHearings([]);
+    setAnswer('');
+    setLoading(true);
     let isMounted = true;
     apiClient.get(`/cases/${id}`)
       .then((res) => {
@@ -91,6 +122,14 @@ const CaseDetailPage = () => {
           <span>Back to My Cases</span>
         </Link>
 
+        <form onSubmit={ask} className="court-card-surface p-6 mb-6 space-y-3">
+          <label>Ask the Legal Copilot about your case
+            <input name="query" required maxLength={4000} className="block bg-white/10 p-3 w-full rounded-lg mt-2" />
+          </label>
+          <p className="text-xs">Submitting sends your question and case summary to the AI provider.</p>
+          <button className="text-ct-gold underline">Ask about this case</button>
+          <p className="whitespace-pre-wrap" role="status">{answer}</p>
+        </form>
         {/* Case Banner */}
         <BentoTilt className="mb-10" tiltAmount={3}>
           <div className="court-card-surface p-8 border border-ct-gold/40 shadow-court-hover">
@@ -205,6 +244,10 @@ const CaseDetailPage = () => {
               </h3>
             </div>
 
+            <label className="block mb-4">Upload evidence (PDF or image, up to 5 MB)
+              <input type="file" accept=".pdf,.png,.jpg,.jpeg,.webp" onChange={upload} className="block w-full my-3" />
+            </label>
+            {uploadError && <p role="alert">{uploadError}</p>}
             {documents.length === 0 ? (
               <div className="p-6 text-center text-ct-muted font-inter text-xs border border-ct-gold/15 rounded-xl">
                 No legal document files uploaded to vault yet.
@@ -220,7 +263,7 @@ const CaseDetailPage = () => {
                         <span className="font-inter text-[8px] uppercase tracking-widest text-ct-muted">{doc.documentType}</span>
                       </div>
                     </div>
-                    <button className="text-ct-gold hover:text-ct-ivory p-1.5 rounded-lg border border-ct-gold/20">
+                    <button aria-label="Download document" onClick={() => download('/cases/' + id + '/documents/' + doc.id, doc.fileName)} className="text-ct-gold hover:text-ct-ivory p-1.5 rounded-lg border border-ct-gold/20">
                       <HiDownload size={16} />
                     </button>
                   </div>

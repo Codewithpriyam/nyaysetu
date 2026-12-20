@@ -47,6 +47,11 @@ public class Consultation {
 
     private LocalDateTime createdAt;
 
+    @Column(unique = true, length = 36)
+    private String bookingId;
+    public String getBookingId() { return bookingId; }
+    public void setBookingId(String id) { bookingId = id; }
+
     public Consultation() {}
 
     @PrePersist

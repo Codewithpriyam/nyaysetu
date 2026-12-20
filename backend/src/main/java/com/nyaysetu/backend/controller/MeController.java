@@ -18,33 +18,12 @@ public class MeController {
     private UserService userService;
 
     @GetMapping
-    public ResponseEntity<UserDto> getCurrentUser(
-            @AuthenticationPrincipal Object principal,
-            @RequestParam(required = false) String email,
-            @RequestParam(required = false) String name) {
-        if (!(principal instanceof User user)) {
-            return ResponseEntity.status(401).build();
-        }
-        if ((email != null && !email.isBlank()) || (name != null && !name.isBlank())) {
-            user = userService.syncClientProfile(user, email, name);
-        } else {
-            user = userService.syncClientProfile(user, user.getEmail(), user.getFullName());
-        }
-        UserDto dto = userService.getUserDto(user);
-        return ResponseEntity.ok(dto);
+    public UserDto getCurrentUser(@AuthenticationPrincipal User user) {
+        return userService.getUserDto(user);
     }
 
     @PostMapping("/sync")
-    public ResponseEntity<UserDto> syncUser(
-            @AuthenticationPrincipal Object principal,
-            @RequestBody(required = false) Map<String, String> body) {
-        if (!(principal instanceof User user)) {
-            return ResponseEntity.status(401).build();
-        }
-        String email = body != null ? body.get("email") : null;
-        String name = body != null ? body.get("name") : null;
-
-        User updatedUser = userService.syncClientProfile(user, email, name);
-        return ResponseEntity.ok(userService.getUserDto(updatedUser));
+    public UserDto syncUser(@AuthenticationPrincipal User user) {
+        return getCurrentUser(user);
     }
 }

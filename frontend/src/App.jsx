@@ -4,12 +4,12 @@
  */
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
-import { useAuth, useUser } from '@clerk/clerk-react';
+import { useAuth } from '@clerk/clerk-react';
 import { ROUTES } from '@/constants/routes';
 import PageWrapper from '@/components/layout/PageWrapper';
 import ScrollToTop from '@/components/common/ScrollToTop';
 import apiClient, { setTokenProvider } from '@/services/api';
-import { syncRealUserToRegistry } from '@/utils/userRegistry';
+
 
 // Loading fallback
 const PageLoader = () => (
@@ -27,76 +27,52 @@ const PageLoader = () => (
 
 // ── Token Provider Initializer & Auth Guard ─────────────────────────────────
 const RequireAuth = ({ children, requiredRole }) => {
-  const { isSignedIn, isLoaded, getToken } = useAuth();
-  const { user: clerkUser } = useUser();
-  const location = useLocation();
-  const [appUserRole, setAppUserRole] = useState(null);
-  const [checkingRole, setCheckingRole] = useState(true);
+  const { isSignedIn, isLoaded, sessionId } = useAuth();
+  if (!isLoaded) return <PageLoader />;
+  if (!isSignedIn) return <Navigate to={ROUTES.SIGN_IN} replace />;
 
-  const userId = clerkUser?.id;
-  const userEmail = clerkUser?.primaryEmailAddress?.emailAddress;
-  const userName = clerkUser?.fullName;
+  // Discard the previous account's data immediately on a Clerk session change.
+  return <VerifiedSession key={sessionId} requiredRole={requiredRole}>{children}</VerifiedSession>;
+};
+
+const VerifiedSession = ({ children, requiredRole }) => {
+  const { getToken, signOut } = useAuth();
+  const location = useLocation();
+  const [role, setRole] = useState(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    let isSubscribed = true;
+    const controller = new AbortController();
+    setTokenProvider(getToken);
+    apiClient.get('/me', { signal: controller.signal })
+      .then(user => {
+        if (controller.signal.aborted) return;
+        if (['USER', 'LAWYER', 'ADMIN'].includes(user?.role)) setRole(user.role);
+        else setFailed(true);
+      })
+      .catch(() => { if (!controller.signal.aborted) setFailed(true); });
+    return () => controller.abort();
+  }, [getToken, attempt]);
 
-    if (isLoaded && isSignedIn) {
-      setTokenProvider(getToken);
+  if (failed) return (
+    <main className="min-h-screen bg-ct-void text-ct-ivory text-center px-6 pt-32">
+      <p role="alert">We couldn't verify your account. Check your connection and try again.</p>
+      <div className="flex justify-center gap-6 mt-5 text-ct-gold underline">
+        <button onClick={() => { setFailed(false); setAttempt(n => n + 1); }}>Retry</button>
+        <a href={ROUTES.HOME}>Home</a>
+        <button onClick={() => signOut({ redirectUrl: ROUTES.HOME })}>Sign out</button>
+      </div>
+    </main>
+  );
+  if (!role) return <PageLoader />;
 
-      // Strict role detection: ONLY priyamsingh504 is ADMIN, shruti & prince are LAWYER
-      const isAdminByEmail = userEmail && userEmail.toLowerCase().includes('priyamsingh504');
-      const isLawyerByEmail = userEmail && (
-        userEmail.toLowerCase().includes('shruti') ||
-        userEmail.toLowerCase().includes('prince') ||
-        userEmail.toLowerCase().includes('singhshruti11122002')
-      );
-
-      let defaultRole = 'USER';
-      if (isAdminByEmail) defaultRole = 'ADMIN';
-      else if (isLawyerByEmail) defaultRole = 'LAWYER';
-
-      apiClient.get('/me', { params: { email: userEmail, name: userName } })
-        .then((res) => {
-          const finalRole = res?.role || defaultRole;
-          if (isSubscribed) setAppUserRole(finalRole);
-          syncRealUserToRegistry(clerkUser, finalRole);
-        })
-        .catch(() => {
-          if (isSubscribed) setAppUserRole(defaultRole);
-          syncRealUserToRegistry(clerkUser, defaultRole);
-        })
-        .finally(() => {
-          if (isSubscribed) setCheckingRole(false);
-        });
-    } else if (isLoaded && !isSignedIn) {
-      setCheckingRole(false);
-    }
-
-    return () => { isSubscribed = false; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isLoaded, isSignedIn, userId, userEmail, userName]);
-
-  if (!isLoaded || checkingRole) return <PageLoader />;
-  if (!isSignedIn) {
-    return <Navigate to={ROUTES.SIGN_IN} state={{ returnTo: location.pathname + location.search }} replace />;
+  const dashboard = role === 'LAWYER' ? ROUTES.LAWYER_DASHBOARD
+    : role === 'ADMIN' ? ROUTES.ADMIN_DASHBOARD : ROUTES.DASHBOARD;
+  if ((location.pathname === ROUTES.DASHBOARD && dashboard !== ROUTES.DASHBOARD)
+      || (requiredRole && role !== requiredRole)) {
+    return <Navigate to={dashboard} replace />;
   }
-
-  // Smart routing when accessing general /dashboard
-  if (location.pathname === ROUTES.DASHBOARD) {
-    if (appUserRole === 'ADMIN') {
-      return <Navigate to={ROUTES.ADMIN_DASHBOARD} replace />;
-    }
-    if (appUserRole === 'LAWYER') {
-      return <Navigate to={ROUTES.LAWYER_DASHBOARD} replace />;
-    }
-  }
-
-  if (requiredRole && appUserRole !== requiredRole && appUserRole !== 'ADMIN') {
-    if (appUserRole === 'LAWYER') return <Navigate to={ROUTES.LAWYER_DASHBOARD} replace />;
-    if (appUserRole === 'ADMIN') return <Navigate to={ROUTES.ADMIN_DASHBOARD} replace />;
-    return <Navigate to={ROUTES.DASHBOARD} replace />;
-  }
-
   return children;
 };
 
@@ -124,6 +100,7 @@ const SignUpPage           = lazy(() => import('@/pages/auth/SignUpPage'));
 const DashboardPage        = lazy(() => import('@/pages/user/DashboardPage'));
 const CasesPage            = lazy(() => import('@/pages/user/CasesPage'));
 const CaseDetailPage       = lazy(() => import('@/pages/user/CaseDetailPage'));
+const Transactions = lazy(() => import('@/pages/user/Transactions'));
 const ConsultationsPage    = lazy(() => import('@/pages/user/ConsultationsPage'));
 
 // Lawyer (protected — LAWYER role required)
@@ -142,13 +119,17 @@ const AdminUsersPage         = lazy(() => import('@/pages/admin/AdminUsersPage')
 const AdminLawyersPage       = lazy(() => import('@/pages/admin/AdminLawyersPage'));
 
 const AppRouter = () => {
-  const { getToken, isLoaded, isSignedIn } = useAuth();
+  const { isLoaded, isSignedIn } = useAuth();
 
   useEffect(() => {
-    if (isLoaded && isSignedIn) {
-      setTokenProvider(getToken);
-    }
-  }, [isLoaded, isSignedIn, getToken]);
+    if (isLoaded && !isSignedIn) setTokenProvider(null);
+  }, [isLoaded, isSignedIn]);
+
+  const authPage = page => {
+    if (!isLoaded) return <PageLoader />;
+    if (isSignedIn) return <Navigate to={ROUTES.HOME} replace />;
+    return <PageWrapper hideFooter>{page}</PageWrapper>;
+  };
 
   return (
     <Suspense fallback={<PageLoader />}>
@@ -157,28 +138,31 @@ const AppRouter = () => {
 
         {/* ── PUBLIC (no auth required) ─────────────────────────────────────── */}
         <Route path={ROUTES.HOME}            element={<PageWrapper><HomePage /></PageWrapper>} />
-        <Route path={ROUTES.KNOW_YOUR_RIGHTS} element={<PageWrapper><KnowYourRightsPage /></PageWrapper>} />
-        <Route path={ROUTES.CATEGORIES}      element={<PageWrapper><CategoriesPage /></PageWrapper>} />
-        <Route path={ROUTES.CATEGORY}        element={<PageWrapper><CategoryDetailPage /></PageWrapper>} />
-        <Route path={ROUTES.LAWYERS}         element={<PageWrapper><LawyersPage /></PageWrapper>} />
-        <Route path={ROUTES.LAWYER_PROFILE}  element={<PageWrapper><LawyerProfilePage /></PageWrapper>} />
-        <Route path={ROUTES.RESOURCES}       element={<PageWrapper><ResourcesPage /></PageWrapper>} />
         <Route path={ROUTES.ABOUT}           element={<PageWrapper><AboutPage /></PageWrapper>} />
 
         <Route path={ROUTES.PRIVACY}         element={<PageWrapper><PrivacyPage /></PageWrapper>} />
         <Route path={ROUTES.TERMS}           element={<PageWrapper><TermsPage /></PageWrapper>} />
-        <Route path={ROUTES.CONTACT}         element={<PageWrapper><ContactPage /></PageWrapper>} />
         <Route path={ROUTES.HELP}            element={<PageWrapper><HelpPage /></PageWrapper>} />
         <Route path={ROUTES.FAQ}             element={<PageWrapper><FaqPage /></PageWrapper>} />
 
+        {/* Services require a verified account. */}
+        <Route path={ROUTES.KNOW_YOUR_RIGHTS} element={<RequireAuth><PageWrapper><KnowYourRightsPage /></PageWrapper></RequireAuth>} />
+        <Route path={ROUTES.CATEGORIES}      element={<RequireAuth><PageWrapper><CategoriesPage /></PageWrapper></RequireAuth>} />
+        <Route path={ROUTES.CATEGORY}        element={<RequireAuth><PageWrapper><CategoryDetailPage /></PageWrapper></RequireAuth>} />
+        <Route path={ROUTES.LAWYERS}         element={<RequireAuth><PageWrapper><LawyersPage /></PageWrapper></RequireAuth>} />
+        <Route path={ROUTES.LAWYER_PROFILE}  element={<RequireAuth><PageWrapper><LawyerProfilePage /></PageWrapper></RequireAuth>} />
+        <Route path={ROUTES.RESOURCES}       element={<RequireAuth><PageWrapper><ResourcesPage /></PageWrapper></RequireAuth>} />
+        <Route path={ROUTES.CONTACT}         element={<RequireAuth><PageWrapper><ContactPage /></PageWrapper></RequireAuth>} />
+
         {/* ── AUTH PAGES ────────────────────────────────────────────────────── */}
-        <Route path={ROUTES.SIGN_IN}         element={<PageWrapper hideFooter><SignInPage /></PageWrapper>} />
-        <Route path={ROUTES.SIGN_UP}         element={<PageWrapper hideFooter><SignUpPage /></PageWrapper>} />
+        <Route path={ROUTES.SIGN_IN}         element={authPage(<SignInPage />)} />
+        <Route path={ROUTES.SIGN_UP}         element={authPage(<SignUpPage />)} />
 
         {/* ── USER (authenticated) ──────────────────────────────────────────── */}
         <Route path={ROUTES.DASHBOARD} element={<RequireAuth><PageWrapper><DashboardPage /></PageWrapper></RequireAuth>} />
         <Route path={ROUTES.CASES}     element={<RequireAuth><PageWrapper><CasesPage /></PageWrapper></RequireAuth>} />
         <Route path={ROUTES.CASE_DETAIL} element={<RequireAuth><PageWrapper><CaseDetailPage /></PageWrapper></RequireAuth>} />
+        <Route path="/transactions" element={<RequireAuth><PageWrapper><Transactions /></PageWrapper></RequireAuth>} />
         <Route path={ROUTES.CONSULTATIONS} element={<RequireAuth><PageWrapper><ConsultationsPage /></PageWrapper></RequireAuth>} />
 
         {/* ── LAWYER (role protected — LAWYER required) ────────────────────── */}

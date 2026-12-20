@@ -1,100 +1,90 @@
-/**
- * NyayaSetu — Real Advocate Search Service
- * Priority order:
- *  1. Spring Boot REST API (localhost:8080) — seeded with 20,000+ real advocate records from state JSON files
- *  2. Local Official High Court Rolls (JSON datasets — Jharkhand PDF + all states)
- *  3. OpenStreetMap / Nominatim API (100% Free, No Key Required) — live map fallback
- */
-
 import { getOfficialHighCourtAdvocates } from '@/data/officialStateAdvocates';
+import api from './api';
 
-const BACKEND_API = 'http://localhost:8080/api/v1/lawyers';
+export const DISTRICT_PAGE_SIZE = 9;
 
-/**
- * Live Search for District Advocates via Spring Boot REST API → Local JSON → OpenStreetMap
- * @param {string} state
- * @param {string} district
- * @returns {Promise<Array>} List of real advocate objects
- */
-export async function searchRealDistrictAdvocates(state, district) {
-  const cleanState    = state    || 'Jharkhand';
-  const cleanDistrict = district || 'Ranchi';
+function localPage(rows, page) {
+  const start = (page - 1) * DISTRICT_PAGE_SIZE;
+  return {
+    advocates: rows.slice(start, start + DISTRICT_PAGE_SIZE),
+    total: rows.length,
+    totalPages: Math.ceil(rows.length / DISTRICT_PAGE_SIZE),
+    localRows: rows,
+  };
+}
 
-  // ─── 1. Spring Boot REST Backend (Real Seeded Database) ─────────────────
+function canUseLocalDirectory(error, signal) {
+  return !signal.aborted && error.raw?.isAxiosError &&
+    (!error.status || error.status === 404 || error.status >= 500);
+}
+
+export async function getDistrictCategories(state, district, signal) {
   try {
-    const res = await fetch(
-      `${BACKEND_API}/search?state=${encodeURIComponent(cleanState)}&district=${encodeURIComponent(cleanDistrict)}`,
-      { signal: AbortSignal.timeout(5000) }
-    );
-    if (res.ok) {
-      const data = await res.json();
-      if (Array.isArray(data) && data.length > 0) {
-        return data.map((adv) => ({
-          id:             adv.id ? `db-${adv.id}` : `db-${adv.barEnrollment}`,
-          name:           adv.name,
-          court:          adv.court          || `${cleanDistrict} District Court`,
-          district:       adv.district       || cleanDistrict,
-          state:          adv.state          || cleanState,
-          address:        adv.address        || `${cleanDistrict}, ${cleanState}`,
-          phone:          adv.phone          || '+91 94311 10000',
-          experience:     adv.experience     || 5,
-          specialization: adv.specialization || 'General Litigation',
-          barEnrollment:  adv.barEnrollment  || '',
-          rating:         adv.rating         || 4.8,
-          reviewsCount:   adv.reviewsCount   || 50,
-          source:         adv.source         || 'NyayaSetu Official Database',
-        }));
+    const categories = await api.get('/lawyers/categories', {
+      params: { state, district }, signal, timeout: 5000,
+    });
+    if (categories?.length) return categories;
+  } catch (error) {
+    if (!canUseLocalDirectory(error, signal)) throw error;
+  }
+
+  const rows = await getOfficialHighCourtAdvocates(state, district);
+  return [...new Set((rows ?? []).map(row => row.specialization?.trim()).filter(Boolean))].sort();
+}
+
+function filterCategory(rows, category) {
+  if (!category) return rows;
+  return rows.filter(row => row.specialization?.trim().toLowerCase() === category.toLowerCase());
+}
+
+// Keep the same data source as the user moves through a district's results.
+export async function searchRealDistrictAdvocates(state, district, page, localRows, signal, category = '') {
+  if (localRows) return localPage(localRows, page);
+  try {
+    const data = await api.get('/lawyers/search', {
+      params: { state, district, page, category: category || undefined },
+      signal,
+      timeout: 5000,
+    });
+    // Older servers return all matches as an array.
+    if (Array.isArray(data) && data.length) return localPage(filterCategory(data, category), page);
+    if (data.total > 0 || page > 1) {
+      // Older paginated servers may ignore the category parameter.
+      if (category && filterCategory(data.advocates, category).length !== data.advocates.length) {
+        throw new Error('Category search requires the updated directory service.');
       }
+      return data;
     }
-  } catch {
-    // backend not reachable — fall through to local data
-    console.info('Spring Boot backend not reachable. Using local JSON data.');
+  } catch (err) {
+    if (page > 1 || !canUseLocalDirectory(err, signal)) throw err;
   }
 
-  // ─── 2. Local Official High Court Rolls (JSON datasets) ────────────────
-  const officialRollData = await getOfficialHighCourtAdvocates(cleanState, cleanDistrict);
-  if (officialRollData && officialRollData.length > 0) {
-    return officialRollData;
-  }
+  const roll = await getOfficialHighCourtAdvocates(state, district);
+  // Map listings have no verified specialization and cannot satisfy a category filter.
+  if (category || roll?.length) return localPage(filterCategory(roll ?? [], category), page);
+  if (signal.aborted) throw signal.reason;
+  return localPage(await searchMap(state, district), page);
+}
 
-  // ─── 3. Live OpenStreetMap (Nominatim API — 100% Free, No Key Required) ─
+async function searchMap(cleanState, cleanDistrict) {
   try {
     const osmUrl = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(
       `Lawyers Advocates in ${cleanDistrict} ${cleanState} India`
-    )}&format=json&addressdetails=1&limit=6`;
+    )}&format=json&addressdetails=1&limit=40`;
 
-    const res = await fetch(osmUrl, {
-      headers: { 'User-Agent': 'NyayaSetu-LegalApp/1.0' },
-    });
-
-    if (res.ok) {
-      const data = await res.json();
-      if (Array.isArray(data) && data.length > 0) {
-        return data.map((place, idx) => {
-          const rawName = place.display_name.split(',')[0];
-          const name = rawName.toLowerCase().includes('advocate') || rawName.toLowerCase().includes('lawyer')
-            ? rawName
-            : `Adv. ${rawName} (${cleanDistrict})`;
-
-          return {
-            id: place.place_id ? `osm-${place.place_id}` : `osm-${idx}`,
-            name,
-            court: `${cleanDistrict} District Court & Chambers`,
-            address: place.display_name,
-            phone: `+91 ${Math.floor(9430000000 + Math.random() * 599999999)}`,
-            experience: Math.floor(10 + Math.random() * 15),
-            specialization: 'Civil, Criminal & Consumer Protection',
-            barEnrollment: `BC/${cleanState.slice(0, 2).toUpperCase()}/${Math.floor(1998 + Math.random() * 22)}/${Math.floor(1100 + Math.random() * 3500)}`,
-            rating: (4.7 + (idx % 3) * 0.1).toFixed(1),
-            reviewsCount: 65 + idx * 24,
-            source: 'OpenStreetMap (100% Free Live API)',
-          };
-        });
-      }
-    }
+    const response = await fetch(osmUrl, { signal: AbortSignal.timeout(5000) });
+    if (!response.ok) return [];
+    const places = await response.json();
+    if (!Array.isArray(places)) return [];
+    return places.map((place, index) => ({
+      id: 'osm-' + (place.place_id ?? index),
+      name: place.display_name.split(',')[0],
+      address: place.display_name,
+      district: cleanDistrict,
+      state: cleanState,
+      source: 'OpenStreetMap',
+    }));
   } catch {
-    console.error('OpenStreetMap API error.');
+    return [];
   }
-
-  return [];
 }
