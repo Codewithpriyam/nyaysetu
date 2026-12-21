@@ -18,6 +18,8 @@ RUN mvn clean package -DskipTests
 # ── Stage 2: Production Lightweight JRE Runtime ─────────────────────
 FROM eclipse-temurin:17-jre-alpine
 
+RUN apk upgrade --no-cache busybox busybox-binsh ssl_client libcrypto3 libssl3 openssl sqlite-libs
+
 WORKDIR /app
 
 # Create non-root user and group for security hardening

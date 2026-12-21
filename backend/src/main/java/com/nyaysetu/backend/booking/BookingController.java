@@ -1,6 +1,6 @@
 package com.nyaysetu.backend.booking;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.nyaysetu.backend.model.User;
 import org.springframework.http.*;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -9,19 +9,23 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
+import java.io.IOException;
 import java.util.*;
 import static org.springframework.http.HttpStatus.*;
 
 @RestController
 @RequestMapping("/api/v1")
 public class BookingController {
+    private final ReceiptPdfService receiptPdfService;
     private final BookingService service;
     private final BookingMail mail;
     private final ObjectMapper json;
     private final BookingGateway gateway;
     private final jakarta.persistence.EntityManager db;
 
-    public BookingController(BookingMail mail, BookingService service, ObjectMapper json, BookingGateway gateway, jakarta.persistence.EntityManager db) {
+    public BookingController(BookingMail mail, BookingService service, ObjectMapper json, BookingGateway gateway, jakarta.persistence.EntityManager db,
+                             ReceiptPdfService receiptPdfService) {
+        this.receiptPdfService = receiptPdfService;
         this.mail = mail;
         this.gateway = gateway;
         this.db = db;
@@ -56,7 +60,7 @@ public class BookingController {
 
     @PostMapping("/payments/razorpay/webhook")
     public void webhook(@RequestHeader(value="X-Razorpay-Signature",required=false) String signature,
-                        @RequestBody(required=false) byte[] raw) throws java.io.IOException {
+                        @RequestBody(required=false) byte[] raw) {
         if (raw==null) throw new ResponseStatusException(UNAUTHORIZED);
         gateway.authenticate(raw,signature);
         service.event(json.readTree(raw));
@@ -158,22 +162,21 @@ public class BookingController {
 
     @Transactional
     @GetMapping("/bookings/{id}/receipt")
-    public ResponseEntity<String> receipt(@AuthenticationPrincipal User user,@PathVariable String id) {
+    public ResponseEntity<byte[]> receipt(@AuthenticationPrincipal User user, @PathVariable String id) {
         var b = service.owned(user,id);
         if (b.paidAt==null) throw new ResponseStatusException(NOT_FOUND);
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).contentType(MediaType.parseMediaType("text/plain;charset=UTF-8"))
-                .header("Content-Disposition","attachment; filename=receipt-"+b.id+".txt")
-                .body("""
-                       NyaySetu | Consultation receipt (Razorpay test mode)
-                       Booking %s
-                       Order %s
-                       Payment %s
-                       Paid on %s IST
-                       Client %s
-                       Advocate %s
-                       Amount INR %.2f
-                       Refund %s
-                       """.formatted(b.id,b.orderId,b.paymentId,b.paidAt,b.name,b.advocate,b.amount/100.0,
-                               Objects.toString(b.refund,"None")));
+
+        byte[] pdf;
+        try {
+            pdf = receiptPdfService.generateReceipt(b);
+        } catch (IOException | RuntimeException ex) {
+            return ResponseEntity.internalServerError().cacheControl(CacheControl.noStore()).build();
+        }
+        var attachment = ContentDisposition.attachment()
+                .filename("NyayaSetu_Receipt_" + b.id + ".pdf").build();
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .contentType(MediaType.APPLICATION_PDF)
+                .header(HttpHeaders.CONTENT_DISPOSITION, attachment.toString())
+                .body(pdf);
     }
 }

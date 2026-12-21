@@ -1,0 +1,108 @@
+name: Release verification
+
+on:
+  push:
+    branches: [release/pdf-receipt-security]
+  pull_request:
+    branches: [master]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-verification-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Verify backend with H2 and mocked providers
+        working-directory: backend
+        run: |
+          mvn -B -ntp clean verify
+          python3 - <<'PY'
+          import pathlib, xml.etree.ElementTree as ET
+          suites = {}
+          for report in pathlib.Path('target/surefire-reports').glob('TEST-*.xml'):
+              suite = ET.parse(report).getroot()
+              if any(int(suite.get(k, 0)) for k in ('skipped', 'failures', 'errors')):
+                  raise SystemExit(f'Incomplete suite: {report}')
+              suites[suite.get('name').split('.')[-1]] = len(suite.findall('testcase'))
+          minimum = dict(AccessTests=20, BookingContentTests=2, DraftCleanupTests=1,
+                         MailEventTests=4, ReceiptPdfTests=6, ResendMailerTests=5,
+                         DataInitializerTests=2, ReleaseConfigTests=2,
+                         NyayaSetuApplicationTests=1, IntegrationContractTests=2)
+          for name, count in minimum.items():
+              if suites.get(name, 0) < count:
+                  raise SystemExit(f'Missing regression coverage in {name}')
+          print(sum(suites.values()), 'tests passed')
+          PY
+
+  frontend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - run: npm ci
+      - run: npm run build
+      - run: npm audit --audit-level=low
+
+  container:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Build the release image without publishing it
+        id: image
+        run: docker build --pull -t nyaysetu:verify -f backend/Dockerfile backend
+      - name: Exercise the packaged receipt and native codecs without a network
+        run: |
+          mkdir -p "$RUNNER_TEMP/probe"
+          id=$(docker create nyaysetu:verify)
+          docker cp "$id:/app/app.jar" "$RUNNER_TEMP/app.jar"
+          docker rm "$id"
+          cd "$RUNNER_TEMP"
+          unzip -q app.jar 'BOOT-INF/classes/*' 'BOOT-INF/lib/*'
+          javac --release 17 -proc:none -encoding UTF-8 -cp 'BOOT-INF/classes:BOOT-INF/lib/*' \
+            -d probe "$GITHUB_WORKSPACE/.github/ci/ReleaseProbe.java"
+          docker run --rm --network none --entrypoint java \
+            -v "$RUNNER_TEMP/probe:/probe:ro" nyaysetu:verify \
+            -Djava.awt.headless=true -Dloader.path=/probe/ \
+            -Dloader.main=com.nyaysetu.backend.booking.ReleaseProbe \
+            -cp /app/app.jar org.springframework.boot.loader.launch.PropertiesLauncher
+      - name: Check MySQL 8.4.13, Flyway, Hibernate and HTTP security
+        if: ${{ !cancelled() && steps.image.outcome == 'success' }}
+        run: bash .github/ci/mysql-smoke.sh
+      - name: Trivy OS and Java vulnerability gate
+        if: ${{ !cancelled() && steps.image.outcome == 'success' }}
+        run: |
+          docker save nyaysetu:verify -o "$RUNNER_TEMP/release-image.tar"
+          # Trivy 0.77.0 reads a saved image, without Docker socket access.
+          docker run --rm -v "$RUNNER_TEMP/release-image.tar:/image.tar:ro" \
+            aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36 \
+            image --input /image.tar --scanners vuln --severity HIGH,CRITICAL \
+            --exit-code 1 --timeout 10m --no-progress

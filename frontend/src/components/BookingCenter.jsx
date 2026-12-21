@@ -1,3 +1,4 @@
+import { HiOutlineDownload } from 'react-icons/hi';
 import { useCallback, useEffect, useState } from 'react';
 import { useClerk } from '@clerk/clerk-react';
 import { Link } from 'react-router-dom';
@@ -130,7 +131,7 @@ function BookingCard({ b, role, refresh, view, setView }) {
         {role === 'user' && !b.complaint && <Message disabled={busy} label="Report a problem" submit={data => act('complaint',data)}/>}
       </div>
     </details>
-    <button className="text-sm underline" onClick={() => download(path+'/receipt','receipt-'+b.id+'.txt')}>Download receipt</button>
+    <ReceiptButton bookingId={b.id} className="text-sm" />
     {lawyer && b.status === 'PENDING' && <div className="flex flex-wrap gap-4 items-start">
       <button className={button} disabled={busy} onClick={() => act('accept')}>Accept consultation</button>
       <Message disabled={busy} label="Reject consultation with reason" submit={data => act('reject',data)}/>
@@ -189,6 +190,50 @@ function Commission() {
     <button className={button}>Save commission</button>{message}
   </form>;
 }
+
+export function ReceiptButton({ bookingId, className }) {
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState('');
+
+  async function downloadReceipt() {
+    setPending(true);
+    setError('');
+    try {
+      const pdf = await api.get(`/bookings/${bookingId}/receipt`, { responseType: 'blob' });
+      if (!(pdf instanceof Blob) || pdf.type.split(';')[0] !== 'application/pdf' ||
+          await pdf.slice(0, 5).text() !== '%PDF-') {
+        setError('The receipt was not a valid PDF. Please try again.');
+        return;
+      }
+
+      const link = document.createElement('a');
+      const url = URL.createObjectURL(pdf);
+      try {
+        link.href = url;
+        link.download = `NyayaSetu_Receipt_${bookingId}.pdf`;
+        link.click();
+      } finally {
+        // Allow the browser to start reading the file before releasing it.
+        setTimeout(() => URL.revokeObjectURL(url), 30000);
+      }
+    } catch (err) {
+      setError(err.status === 401 || err.status === 403 ? err.message :
+        err.status === 404 ? 'This receipt is unavailable.' : 'Could not download the receipt. Please try again.');
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return <>
+    <button type="button" className={`inline-flex items-center gap-2 underline disabled:opacity-60 ${className}`}
+      disabled={pending} onClick={downloadReceipt}>
+      <HiOutlineDownload aria-hidden="true" />
+      {pending ? 'Downloading…' : 'Download PDF Receipt'}
+    </button>
+    {error && <span role="alert" className="block text-sm text-red-300">{error}</span>}
+  </>;
+}
+
 
 export default function BookingCenter({role, initial='all', onRows}) {
   const [rows,setRows] = useState(null);

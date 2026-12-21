@@ -55,7 +55,7 @@ export default function BookingWizard({ profile, close }) {
         const order = await api.post(path + '/order');
         await loadCheckout();
         const checkout = new window.Razorpay({
-          ...order, name: 'NyaySetu', description: draft.advocate, theme: { color: '#FE7F2D' },
+          ...order, name: 'NyayaSetu', description: draft.advocate, theme: { color: '#FE7F2D' },
           prefill: { name: draft.name, email: draft.email, contact: draft.mobile },
           handler: verify, modal: { ondismiss: () => setBusy(false) },
         });
