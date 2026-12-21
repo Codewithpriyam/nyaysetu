@@ -44,14 +44,14 @@ record MailTemplate(String subject, String html) {
                 <!doctype html><html lang="en"><body style="margin:0;background:#f4f1ea;font:16px/1.6 Arial,sans-serif;color:#192031">
                 <div style="max-width:600px;margin:24px auto;background:white;border-radius:12px;overflow:hidden">
                 <div style="background:#141927;color:#ffbd78;padding:20px;font:bold 24px Georgia,serif">
-                %s NyaySetu</div>
+                %s NyayaSetu</div>
                 <div style="padding:24px">%s<h2>%s</h2>Dear %s,<p>%s</p>
                 <p>Booking ID: %s</p>%s<p>For privacy, sign in to access documents.</p>
-                <p>Regards,<br>Team NyaySetu</p></div></div></body></html>
+                <p>Regards,<br>Team NyayaSetu</p></div></div></body></html>
                 """.formatted(site.isBlank() ? "" : "<img width=\"44\" height=\"44\" style=\"vertical-align:middle\" src=\""
                 +safe(site)+"/logo-poster.png\" alt=\"\">",preview ? "<b>Sample only. No booking or transaction was created.</b>" : "",
                 heading,safe(kind.advocate() ? b.advocate : b.name),text,safe(b.id),preview || site.isBlank() ? "" : link);
-        return new MailTemplate((preview ? "[Preview] " : "") + heading + " \u2013 NyaySetu",html);
+        return new MailTemplate((preview ? "[Preview] " : "") + heading + " \u2013 NyayaSetu",html);
     }
 
     private static String meeting(Booking b) {

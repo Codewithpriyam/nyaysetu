@@ -1,7 +1,6 @@
-import BookingCenter from '@/components/BookingCenter';
+import BookingCenter, { ReceiptButton } from '@/components/BookingCenter';
 import { useEffect, useState } from 'react';
 import apiClient from '@/services/api';
-import download from '@/services/download';
 import { formatCurrency } from '@/utils';
 
 export default function AccountRecords({ title, path, payments, earnings }) {
@@ -30,8 +29,7 @@ export default function AccountRecords({ title, path, payments, earnings }) {
         <div className="break-words">{payments ? <>{row.paymentMethod}<p>{row.utrNumber || row.gatewayOrderId}</p></> : row.problem}</div>
         <div className="sm:text-right">{formatCurrency(earnings ? row.advocatePayout : row.amount ?? row.totalAmount)}
           <p className="text-ct-gold">{(earnings ? row.payoutStatus : row.status)?.replaceAll('_', ' ')}</p>
-          {row.bookingId && payments && <button className="text-ct-gold underline"
-            onClick={() => download('/bookings/'+row.bookingId+'/receipt','receipt-'+row.bookingId+'.txt')}>Download receipt</button>}
+          {row.bookingId && payments && <ReceiptButton bookingId={row.bookingId} className="text-ct-gold" />}
           {row.meetLink?.startsWith('https://') && <a href={row.meetLink} className="underline">Join meeting</a>}
         </div>
       </article>)}

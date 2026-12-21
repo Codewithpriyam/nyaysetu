@@ -12,7 +12,7 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.test.web.servlet.MockMvc;
@@ -42,7 +42,7 @@ class AccessTests {
         }
     }
 
-    @Autowired com.fasterxml.jackson.databind.ObjectMapper mapper;
+    @Autowired tools.jackson.databind.ObjectMapper mapper;
     @Autowired com.nyaysetu.backend.repository.LawyerProfileRepository profiles;
 
     @Test void mailPreviewIsAdminOnly() throws Exception {
@@ -290,7 +290,7 @@ class AccessTests {
         String id = draft.get("id").asText();
         long amount = Math.round(lawyer.getPricePerMinute()*2000);
         assertEquals(amount,draft.get("amount").asLong());
-        String attachment = root+"/"+id+"/files/"+draft.get("files").fieldNames().next();
+        String attachment = root+"/"+id+"/files/"+draft.get("files").propertyNames().iterator().next();
         mvc.perform(get(attachment).header("Authorization","Bearer citizen")).andExpect(status().isOk());
         mvc.perform(get(attachment).header("Authorization","Bearer law")).andExpect(status().isNotFound());
         mvc.perform(post(root+"/"+id+"/order").header("Authorization","Bearer stranger")).andExpect(status().isNotFound());

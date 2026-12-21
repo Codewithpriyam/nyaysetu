@@ -1,6 +1,6 @@
 package com.nyaysetu.backend.booking;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
@@ -79,7 +79,7 @@ final class ResendMailer {
                     .headers(headers -> headers.setBearerAuth(key))
                     .header("Idempotency-Key", "booking/" + event + "/" + bookingId)
                     .contentType(MediaType.APPLICATION_JSON)
-                    .body(Map.of("from", "NyaySetu <" + from + ">", "to", List.of(test ? recipient : to),
+                    .body(Map.of("from", "NyayaSetu <" + from + ">", "to", List.of(test ? recipient : to),
                             "subject", subject, "html", html))
                     .retrieve().body(JsonNode.class);
             String id = response == null ? "" : response.path("id").asText("");

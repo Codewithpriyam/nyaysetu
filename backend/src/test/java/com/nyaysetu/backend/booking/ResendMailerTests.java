@@ -22,7 +22,7 @@ class ResendMailerTests {
             server.expect(requestTo("https://api.resend.com/emails")).andExpect(method(HttpMethod.POST))
                     .andExpect(header("Authorization","Bearer "+key))
                     .andExpect(header("Idempotency-Key","booking/"+event+"/123"))
-                    .andExpect(jsonPath("$.from").value("NyaySetu <"+from+">"))
+                    .andExpect(jsonPath("$.from").value("NyayaSetu <"+from+">"))
                     .andExpect(jsonPath("$.to.length()").value(1))
                     .andExpect(jsonPath("$.to[0]").value(account))
                     .andExpect(jsonPath("$.subject").value(event))

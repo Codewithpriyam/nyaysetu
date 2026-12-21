@@ -1,6 +1,6 @@
 package com.nyaysetu.backend.booking;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import com.nyaysetu.backend.model.*;
 import com.nyaysetu.backend.repository.*;
 import jakarta.persistence.*;

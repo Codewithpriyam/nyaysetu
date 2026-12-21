@@ -1,6 +1,6 @@
 package com.nyaysetu.backend.booking;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.transaction.annotation.Transactional;
@@ -53,7 +53,7 @@ public class DeliveryWebhook {
                 e.finish(state, "DELIVERED".equals(state) ? null : state);
                 LoggerFactory.getLogger(DeliveryWebhook.class).info("Resend event={} state={}",e.id,state);
             });
-        } catch (java.io.IOException invalid) {
+        } catch (tools.jackson.core.JacksonException invalid) {
             throw new ResponseStatusException(BAD_REQUEST);
         }
     }

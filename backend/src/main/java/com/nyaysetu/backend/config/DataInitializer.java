@@ -1,7 +1,7 @@
 package com.nyaysetu.backend.config;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.nyaysetu.backend.model.*;
 import com.nyaysetu.backend.repository.*;
 import org.slf4j.Logger;
