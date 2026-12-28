@@ -44,6 +44,8 @@ public class SecurityConfig {
                 .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
 
                 // The payment gateway authenticates with its signature instead of a Clerk token.
+                .requestMatchers(HttpMethod.GET, "/health").permitAll()
+                .requestMatchers(HttpMethod.HEAD, "/health").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/v1/email/resend/webhook").permitAll()
                 .requestMatchers("/api/v1/payments/razorpay/webhook").permitAll()
                 .requestMatchers("/error", "/favicon.ico").permitAll()
